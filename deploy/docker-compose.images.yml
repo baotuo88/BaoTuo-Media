@@ -1,0 +1,138 @@
+# Image deployment; keep service settings in sync with docker-compose.yml.
+name: ${COMPOSE_PROJECT_NAME:?Set an explicit isolated Compose project name}
+
+x-logs: &logs
+  driver: json-file
+  options: {max-size: "10m", max-file: "3"}
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    logging: *logs
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-baotuo_media}
+      POSTGRES_USER: ${POSTGRES_USER:-baotuo}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      TZ: Asia/Shanghai
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", 'pg_isready -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks: [internal]
+    mem_limit: 768m
+
+  app:
+    image: ${IMAGE_NAMESPACE:-ghcr.io/baotuo88}/baotuo-media-app:${IMAGE_TAG:?Set a published sha or version tag}
+    restart: unless-stopped
+    logging: *logs
+    init: true
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    environment:
+      APP_ENV: production
+      APP_SECRET_KEY: ${APP_SECRET_KEY:?Set APP_SECRET_KEY in .env}
+      AI_ALLOWED_BASE_URLS: ${AI_ALLOWED_BASE_URLS:-}
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-baotuo}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-baotuo_media}
+      DB_HEALTH_TIMEOUT: ${DB_HEALTH_TIMEOUT:-3}
+      MEDIA_ROOT: /data/media
+      BACKUP_ROOT: /data/backups
+      MEDIA_QUOTA_MIB: ${MEDIA_QUOTA_MIB:-1024}
+      MEDIA_UPLOAD_MIB: ${MEDIA_UPLOAD_MIB:-8}
+      MEDIA_WARN_PERCENT: ${MEDIA_WARN_PERCENT:-80}
+      MEDIA_RETAIN_DAYS: ${MEDIA_RETAIN_DAYS:-30}
+      EXPORT_ROOT: /data/media/exports
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-http://localhost:8096}
+      LLM_REQUEST_TIMEOUT: ${LLM_REQUEST_TIMEOUT:-120}
+      MAX_AI_CONCURRENCY: ${MAX_AI_CONCURRENCY:-1}
+      TZ: Asia/Shanghai
+    volumes:
+      - media_data:/data/media
+      - type: bind
+        source: ${BACKUP_HOST_DIR:-../backups}/audit.jsonl
+        target: /data/backups/audit.jsonl
+        read_only: true
+        bind: {create_host_path: false}
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health',timeout=4).close()"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 45s
+    networks: [internal]
+    mem_limit: 1536m
+
+  web:
+    image: ${IMAGE_NAMESPACE:-ghcr.io/baotuo88}/baotuo-media-web:${IMAGE_TAG:?Set a published sha or version tag}
+    restart: unless-stopped
+    logging: *logs
+    ports: ["127.0.0.1:${APP_PORT:-8096}:8080"]
+    depends_on: {app: {condition: service_healthy}}
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/api/v1/health"]
+      interval: 20s
+      timeout: 5s
+      retries: 4
+    networks: [internal]
+    mem_limit: 128m
+
+  maintenance:
+    profiles: [ops]
+    image: ${IMAGE_NAMESPACE:-ghcr.io/baotuo88}/baotuo-media-maintenance:${IMAGE_TAG:?Set a published sha or version tag}
+    environment:
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-baotuo}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-baotuo_media}
+      APP_SECRET_KEY: ${APP_SECRET_KEY}
+      BT_BACKUP_KEY: ${BT_BACKUP_KEY:-}
+      BT_RESTORE_ADMIN_URL: postgresql+asyncpg://drill:${DRILL_PASSWORD:-disabled}@drill-db:5432/postgres
+      BACKUP_ROOT: /data/backups
+      MEDIA_ROOT: /data/media
+      BT_RESTORE_ROOT: /data/drills
+      BT_KEEP_DAILY: ${BT_KEEP_DAILY:-7}
+      BT_KEEP_WEEKLY: ${BT_KEEP_WEEKLY:-4}
+      BT_KEEP_MONTHLY: ${BT_KEEP_MONTHLY:-6}
+    command: [diagnose]
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    volumes:
+      - media_data:/data/media:ro
+      - type: bind
+        source: ${BACKUP_HOST_DIR:-../backups}
+        target: /data/backups
+        bind: {create_host_path: false}
+      - drill_media:/data/drills
+    networks: [internal,drill]
+    logging: *logs
+    mem_limit: 768m
+
+  drill-db:
+    profiles: [drill]
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: drill
+      POSTGRES_PASSWORD: ${DRILL_PASSWORD:-}
+    volumes: [drill_pg:/var/lib/postgresql/data]
+    networks: [drill]
+    logging: *logs
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "drill", "-d", "postgres"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    mem_limit: 512m
+
+volumes:
+  postgres_data:
+  media_data:
+  drill_media:
+  drill_pg:
+
+networks:
+  drill: {internal: true}
+  internal:
+    driver: bridge

@@ -68,6 +68,9 @@ $env:PUBLIC_BASE_URL = 'http://localhost:8096'
 在第二个终端进入 `frontend`，依次运行 `npm ci`、`npm run dev`，访问 `http://localhost:8096`。Mock 写作、生成图片和平台适配无需真实供应商账号。备份所需的独立密钥及离线保管方式见部署手册，不要将真实值写入仓库。
 
 ## Docker 测试部署（待现场验收）
+
+支持两种方式：现有源码构建，以及 [GitHub 自动构建镜像 / Ubuntu 拉取部署](docs/IMAGE_DEPLOYMENT.md)。镜像流程在测试通过后发布后端、网页和运维镜像到 GHCR，使用提交编号标签，同时提供部署包。先确认整个 GitHub 工作流发布成功，再执行 `sudo sh deploy/ops.sh --images start`；服务器不会自动更新。以下步骤为原来的源码构建方式。
+
 1. 按 [部署手册](docs/DEPLOYMENT.md) 准备私有备份目录、权限和独立密钥，保留空供应商白名单。
 2. 在隔离验收主机执行 `sudo sh deploy/ops.sh start` 和 `sudo sh deploy/ops.sh status`。
 3. 在交互终端通过 Compose 创建管理员，命令见 `docs/DEPLOYMENT.md`。
