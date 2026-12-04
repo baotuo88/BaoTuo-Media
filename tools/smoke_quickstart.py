@@ -17,8 +17,11 @@ DC=['docker','compose','-p',PROJECT,'-f','docker-compose.yml']
 def compose(*args):
     result=subprocess.run([*DC,*args],capture_output=True,text=True)
     if result.returncode:
-        # Container output may carry credentials from third-party programs. Do not dump it.
-        raise RuntimeError('Compose operation failed: '+args[0])
+        # Show only container state; logs/config may contain generated credentials.
+        states=subprocess.run([*DC,'ps','-a','--format',
+            '{{.Service}}: {{.State}} {{.Health}} {{.ExitCode}}'],capture_output=True,text=True)
+        if states.returncode==0:print(states.stdout,flush=True)
+        raise RuntimeError('Compose operation failed: '+' '.join(args))
     return result.stdout
 
 
@@ -28,6 +31,9 @@ def main():
     os.environ.update(IMAGE_TAG='ci',APP_PORT='18096',PUBLIC_BASE_URL='http://localhost:18096')
     for part in ('app','web','maintenance'):
         subprocess.run(['docker','tag','baotuo-source-'+part,'ghcr.io/baotuo88/baotuo-media-'+part+':ci'],check=True)
+    # The build uses postgres:16-bookworm for client tools, not the Alpine DB image.
+    # Fresh runners must pull the runtime database before up --pull never.
+    compose('pull','db')
     compose('up','-d','--wait','--wait-timeout','180','--pull','never')
     origin='http://localhost:18096'
     opener=urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))

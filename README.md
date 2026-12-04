@@ -69,7 +69,17 @@ $env:PUBLIC_BASE_URL = 'http://localhost:8096'
 
 ## Docker 测试部署（待现场验收）
 
-推荐[单文件镜像部署](docs/QUICKSTART.md)：服务器只需一个 `docker-compose.yml`，从 GitHub Actions 成功工作流下载 `baotuo-quickstart-sha-…` 即可获得。镜像版本已固定，数据库密码和应用密钥首次启动自动生成，无需源码、`.env` 或辅助脚本。
+推荐 [git clone 后镜像部署](docs/QUICKSTART.md)：服务器只使用根目录的一个 `docker-compose.yml`，拉取 GitHub 构建的同版本镜像，无需 `.env` 或本地编译。数据库密码和应用密钥首次启动自动生成。先确认当前提交的 GitHub Actions 已全部成功，再执行：
+
+```sh
+git clone https://github.com/baotuo88/BaoTuo-Media.git
+cd BaoTuo-Media
+export IMAGE_TAG=sha-$(git rev-parse HEAD)
+docker compose --profile ops pull && docker compose up -d --wait
+docker compose exec app python -m app.bootstrap install-code
+```
+
+以后新开终端需重新设置 `IMAGE_TAG`。也可从成功工作流下载 `baotuo-quickstart-sha-…`，其中只有一个写好版本的 `docker-compose.yml`，无需 Git 或环境变量。首次网页初始化与远程访问方法见[部署说明](docs/QUICKSTART.md)。
 
 ```sh
 docker compose up -d

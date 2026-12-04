@@ -1,11 +1,13 @@
 # Single-file deployment using images built and published by GitHub Actions.
-# Download baotuo-quickstart-sha-... from GitHub Actions for a ready-to-run file.
-# A source checkout requires an explicit published version.
+# After git clone: export IMAGE_TAG=sha-$(git rev-parse HEAD)
+# Then: docker compose pull && docker compose up -d
+# Wait for the matching GitHub workflow to publish all images before deploying.
+# Alternatively download baotuo-quickstart-sha-... for a version-pinned file.
 # Start the downloaded file: docker compose up -d
 # First login: docker compose exec app python -m app.bootstrap install-code
 # Open http://localhost:8096 and create the administrator account.
 # GitHub's quickstart download pins all images to the same verified revision.
-x-app-image: &app-image ghcr.io/baotuo88/baotuo-media-app:${IMAGE_TAG:?Download the version-pinned docker-compose.yml from a successful GitHub build}
+x-app-image: &app-image ghcr.io/baotuo88/baotuo-media-app:${IMAGE_TAG:?Set IMAGE_TAG to sha- followed by git rev-parse HEAD; wait for that GitHub build to succeed}
 x-logs: &logs
   driver: json-file
   options: {max-size: '10m', max-file: '3'}
@@ -79,7 +81,7 @@ services:
     mem_limit: 1536m
 
   web:
-    image: ghcr.io/baotuo88/baotuo-media-web:${IMAGE_TAG:?Download the version-pinned docker-compose.yml from a successful GitHub build}
+    image: ghcr.io/baotuo88/baotuo-media-web:${IMAGE_TAG:?Set IMAGE_TAG to sha- followed by git rev-parse HEAD; wait for that GitHub build to succeed}
     restart: unless-stopped
     # Edit bind address/port here if needed; no .env file is required.
     ports: ['${APP_BIND:-127.0.0.1}:${APP_PORT:-8096}:8080']
@@ -95,7 +97,7 @@ services:
 
   maintenance:
     profiles: [ops]
-    image: ghcr.io/baotuo88/baotuo-media-maintenance:${IMAGE_TAG:?Download the version-pinned docker-compose.yml from a successful GitHub build}
+    image: ghcr.io/baotuo88/baotuo-media-maintenance:${IMAGE_TAG:?Set IMAGE_TAG to sha- followed by git rev-parse HEAD; wait for that GitHub build to succeed}
     command: [diagnose]
     environment:
       BT_MANAGED_SECRETS: /run/baotuo
