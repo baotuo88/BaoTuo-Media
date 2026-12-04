@@ -15,7 +15,7 @@ export function Setup({complete}:{complete:()=>void}) {
       form.reset();complete();
     }catch(e){setError(msg(e));}finally{setBusy(false);}
   }
-  return <><header><b>B</b> BaoTuo Media</header><main><small>首次安装 · 本地 Mock 工作站</small>
+  return <><header><b>B</b> BaoTuo Media</header><main className="setup-card"><small>首次安装 · 本地 Mock 工作站</small>
     <h1>创建唯一管理员</h1><p>请在服务器的私有终端运行以下命令取得安装码，不要转发或保存到聊天记录：</p>
     <pre>docker compose exec app python -m app.bootstrap install-code</pre>
     <p>安装码不会出现在容器日志中。创建管理员后此入口关闭；没有默认账号或密码。</p>
@@ -41,12 +41,12 @@ export default function SystemSettings(){
   async function load(){setError('');try{setValue((await api<Preferences>('system/preferences','GET',undefined,true)).data);}catch(e){setError(msg(e));}}
   useEffect(()=>{void load();},[]);
   async function save(e:FormEvent){e.preventDefault();setBusy(true);setError('');setNotice('');try{setValue((await api<Preferences>('system/preferences','PUT',value,true)).data);setNotice('设置已保存，将用于后续请求和任务；无需重启。');}catch(e){setError(msg(e));}finally{setBusy(false);}}
-  return <><header><b>B</b> BaoTuo Media <a href="/admin">管理首页</a></header><main><h1>系统设置</h1>
+  return <><section className="catalog writing settings-page"><h1>系统设置</h1>
     <p>当前创作流程使用 Mock。<a href="/admin/providers">供应商与模型管理</a></p>
     {!value&&!error&&<p role="status">正在读取…</p>}{error&&<p role="alert">{error} <button onClick={()=>void load()}>重新读取</button></p>}
     {value&&<form onSubmit={save}><fieldset disabled={busy}>{fields.map(([key,label,min,max])=><label key={key}>{label}<input type="number" required min={min} max={max} step={1} value={value[key]} onChange={e=>setValue({...value,[key]:Number(e.target.value)})}/></label>)}
       <p>小主机建议并发保持 1。写作、图片和平台适配分别限制；降低限制不会中断已运行任务。</p>
       <p>保留策略只影响清理预览，不自动删除；已采纳或被正文、历史版本引用的素材继续受保护。备份保留规则用于手动执行的保留检查，不会自动定时备份。</p>
       <button>{busy?'保存中…':'保存系统设置'}</button></fieldset></form>}<p role="status">{notice}</p>
-    <h2>部署与数据保护</h2><p>端口、访问域名、HTTPS 和卷路径由部署配置管理。加密主密钥不在后台显示；请按部署手册单独离线备份密钥卷，再进行配对数据备份。</p></main></>;
+    <h2>部署与数据保护</h2><p>端口、访问域名、HTTPS 和卷路径由部署配置管理。加密主密钥不在后台显示；请按部署手册单独离线备份密钥卷，再进行配对数据备份。</p></section></>;
 }

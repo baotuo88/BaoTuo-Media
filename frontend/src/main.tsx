@@ -1,12 +1,16 @@
 import { createRoot } from 'react-dom/client';
 import { useState, useEffect, useRef, type FormEvent } from 'react';
 import './style.css';
+import './workstation.css';
 import Providers from './Providers';
 import Workspace from './writing/Workspace';
 import Images from './images/Images';
 import Platform from './platform/Center';
 import Desk from './operations/Desk';
 import SystemSettings, {Setup} from './SystemSettings';
+import Shell, {Brand} from './Shell';
+import Dashboard from './Dashboard';
+import {ArrowRight, Feather} from 'lucide-react';
 
 type Admin = { id: string; username: string };
 const auth = (path: string, options?: RequestInit) => fetch(`/api/v1/auth/${path}`, {
@@ -87,22 +91,18 @@ function Workstation() {
   }
 
   if (setup) return <Setup complete={()=>{setSetup(false);show(null);setMessage('管理员已创建，请登录。');}}/>;
-  if (admin && location.pathname === '/admin/settings') return <SystemSettings/>;
-  if (admin && /^\/admin\/writing(?:\/|$)/.test(location.pathname)) return <Workspace/>;
-  if (admin && /^\/admin\/images(?:\/|$)/.test(location.pathname)) return <Images/>;
-  if (admin && location.pathname === '/admin/platform') return <Platform/>;
-  if (admin && location.pathname === '/admin/operations') return <Desk/>;
-  if (admin && location.pathname === '/admin/providers') return <><header><b>B</b> BaoTuo Media <a href="/admin">管理首页</a></header><Providers/></>;
-  return <><header><b aria-hidden="true">B</b> BaoTuo Media</header><main>
-    <small>个人工作站</small><h1>{!ready ? '正在连接' : admin ? '管理首页' : '管理员登录'}</h1>
-    {ready && (admin ? <section><p>当前管理员　<strong>{admin.username}</strong></p>
-      <p><a href="/admin/operations">审核与发布管理中心</a></p>
-      <p><a href="/admin/settings">系统设置</a></p>
-      <p><a href="/admin/writing">创作工作台</a></p><p><a href="/admin/images">图片与素材中心</a></p><p><a href="/admin/platform">多平台内容中心</a></p><p><a href="/admin/providers">AI 供应商管理</a></p><button disabled={busy} onClick={signOut}>退出登录</button></section> : <form onSubmit={submit}>
+  if(admin){
+    const path=location.pathname;
+    const content=path==='/admin/settings'?<SystemSettings/>:path.startsWith('/admin/writing')?<Workspace/>:path.startsWith('/admin/images')?<Images/>:path==='/admin/platform'?<Platform/>:path==='/admin/operations'?<Desk/>:path==='/admin/providers'?<Providers/>:<Dashboard/>;
+    return <Shell username={admin.username} busy={busy} onSignOut={()=>void signOut()} message={message}>{content}</Shell>;
+  }
+  return <div className="auth-layout"><section className="auth-story"><Brand/><div><span className="eyebrow">A SPACE FOR YOUR NEXT STORY</span><h2>每一个好想法，<br/>都值得被认真写下。</h2><p>从灵感、写作到多平台表达，<br/>让创作回到一件简单的事。</p><Feather size={110} strokeWidth={.7} className="auth-feather"/></div><small>BaoTuo Media · 个人内容创作工作站</small></section><main className="auth-card">
+    <span className="eyebrow">WELCOME BACK</span><h1>{!ready ? '正在连接' : '管理员登录'}</h1><p className="muted">回到你的工作空间，继续下一篇创作。</p>
+    {ready && <form onSubmit={submit}>
       <label>管理员账号<input name="username" autoComplete="username" maxLength={80} required /></label>
       <label>密码<input name="password" type="password" autoComplete="current-password" maxLength={128} required /></label>
-      <button disabled={busy}>{busy ? '登录中…' : '登录'}</button></form>)}
-    <p role="alert">{message}</p></main></>;
+      <button disabled={busy}>{busy ? '登录中…' : '登录'}<ArrowRight size={17}/></button></form>}
+    <p role="alert">{message}</p><small className="auth-footnote">个人工作站 · 仅限管理员访问</small></main></div>;
 }
 
 createRoot(document.getElementById('root')!).render(<Workstation />);
