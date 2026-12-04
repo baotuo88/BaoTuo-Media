@@ -2,6 +2,55 @@
 
 AI 全平台自媒体创作工作站（个人自用 / Ubuntu 自托管 / 人工发布）
 
+## 快速部署（推荐）
+
+服务器准备好 Git、Docker Engine 和 Compose v2，确保 8096 端口空闲。适用于全新安装；已有旧部署请先阅读[部署说明](docs/QUICKSTART.md)。
+
+```sh
+git clone https://github.com/baotuo88/BaoTuo-Media.git
+cd BaoTuo-Media
+docker compose up -d
+```
+
+**只使用根目录的一个 `docker-compose.yml`。** 文件已写入 GitHub 构建并发布的同版本镜像，启动时自动拉取；不需要 `.env`、`export IMAGE_TAG`、Node、Python 或本地编译。数据库密码和应用密钥在首次启动时自动生成，数据保存在 Docker 持久化卷中。
+
+### 首次登录
+
+在同一目录查看启动状态：
+
+```sh
+docker compose ps -a
+```
+
+等待 `db`、`app`、`web` 显示健康。`init` 显示 `Exited (0)` 是正常情况。随后在服务器交互终端获取安装码：
+
+```sh
+docker compose exec app python -m app.bootstrap install-code
+```
+
+本机部署直接打开 `http://localhost:8096`。如果部署在远程服务器，在**自己电脑的终端**执行下面的命令并保持连接，再用浏览器打开同一地址：
+
+```sh
+ssh -L 8096:127.0.0.1:8096 用户名@服务器IP
+```
+
+填写安装码，创建管理员账号和密码，然后登录。默认端口只绑定服务器回环地址，不能直接用服务器公网 IP 访问。域名和 HTTPS 设置见[单文件部署说明](docs/QUICKSTART.md)。
+
+### 更新与日常操作
+
+升级前先备份并阅读版本说明，在原部署目录执行：
+
+```sh
+git pull --ff-only
+docker compose up -d
+```
+
+配置固定使用已发布的镜像版本；只有文件中的镜像版本变化才会升级应用。无需设置环境变量，也不会因源码提交变化自动切换镜像。不要改动部署目录名、卷名或用 `docker compose down -v` 更新，以免连接到另一套数据或删除数据卷。
+
+也可只下载成功工作流中的 `baotuo-quickstart-sha-…`，解压后用其中的 `docker-compose.yml` 启动。备份、密钥保管、恢复和后台设置详见[部署说明](docs/QUICKSTART.md)。
+
+**当前写作、图片生成和平台适配仍使用 Mock 模拟实现。** 配置供应商 Key 不会自动切换为真实生成，内容发布由用户手动完成。
+
 ## 产品原则
 - 一份素材，多平台适配；不把同一段文字机械复制到所有平台。
 - V1 只负责创作、预览、排版、导出、打开平台和发布记录；不自动登录、不抓取 Cookie、不自动群发。
@@ -29,12 +78,12 @@ Windows 实测范围见 [Phase 9.1 验收报告](docs/PHASE9_1_VERIFICATION.md)�
 
 ### 供应商管理与管理员初始化
 管理员可由首页进入 `/admin/providers` 管理连接、凭据、文本/图片模型与默认模型。供应商调用默认关闭出站访问；真实供应商配置说明见 `docs/PROVIDER_GUIDE.md`。Phase 4–6 的开发流程仅用本地 Mock，不要求开启出站访问。供应商管理验收边界见 `docs/PHASE3_VERIFICATION.md`。
-已实现单管理员登录、退出、会话检查和登录页面。没有默认管理员或网页注册入口。先配置 PostgreSQL 环境变量，在 `backend/` 执行 `python -m alembic upgrade head`，再在交互终端执行 `python -m app.cli create-admin`。以 `python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --no-access-log` 启动后端。健康检查仍公开，Swagger 位于 `/api/docs`。范围、风险和验证见 `docs/PHASE2_VERIFICATION.md`。
+已实现单管理员登录、退出、会话检查和登录页面，没有默认管理员或公开注册。推荐镜像部署通过安装码在网页创建管理员，步骤见上方「首次登录」。以下命令仅用于本机源码开发或原部署方式：先配置 PostgreSQL 环境变量，在 `backend/` 执行 `python -m alembic upgrade head`，再在交互终端执行 `python -m app.cli create-admin`，随后启动后端。健康检查公开，Swagger 位于 `/api/docs`。原认证设计见 `docs/PHASE2_VERIFICATION.md`。
 
 - 前端：Node 22.12+（22.x），在 `frontend/` 运行 `npm ci`、`npm run build`；`npm run dev` 后打开 `http://localhost:8096/login`。前端同源转发 `/api` 至后端；`PUBLIC_BASE_URL` 必须与浏览器地址完全一致。
 - 后端：在项目根目录用 Python 3.12 创建环境（`python -m venv backend/.venv`），激活后执行 `python -m pip install --require-hashes -r backend/requirements.txt` 和 `python -m pip check`。更新锁：`uv pip compile --python-version 3.12 --universal --generate-hashes --no-header --no-annotate backend/requirements.in -o backend/requirements.txt`。
 - 提交前：在开发环境安装 `pre-commit==4.3.0`，执行 `pre-commit install`；首次检出后可运行 `pre-commit run --all-files`。
-- 仅检查部署配置：`docker compose --env-file deploy/.env.example -f deploy/docker-compose.yml config --quiet`。不要用模板密钥部署。
+- 检查推荐部署配置：在根目录执行 `docker compose config --quiet`。原源码部署的配置检查见部署手册，不要用模板密钥部署。
 
 ## 本机开发（Windows PowerShell）
 
@@ -67,26 +116,9 @@ $env:PUBLIC_BASE_URL = 'http://localhost:8096'
 
 在第二个终端进入 `frontend`，依次运行 `npm ci`、`npm run dev`，访问 `http://localhost:8096`。Mock 写作、生成图片和平台适配无需真实供应商账号。备份所需的独立密钥及离线保管方式见部署手册，不要将真实值写入仓库。
 
-## Docker 测试部署（待现场验收）
+## 原源码部署与已有环境
 
-推荐 [git clone 后镜像部署](docs/QUICKSTART.md)：根目录的一个 `docker-compose.yml` 已写好通过验收并发布的镜像版本，无需设置镜像环境变量、创建 `.env` 或本地编译。数据库密码和应用密钥首次启动自动生成。
-
-```sh
-git clone https://github.com/baotuo88/BaoTuo-Media.git
-cd BaoTuo-Media
-docker compose up -d
-```
-
-等待服务健康后，在同一目录获取安装码：
-
-```sh
-docker compose ps -a
-docker compose exec app python -m app.bootstrap install-code
-```
-
-打开 `http://localhost:8096`，输入安装码并创建管理员。远程访问方式见[单文件部署说明](docs/QUICKSTART.md)。也可下载成功工作流中的 `baotuo-quickstart-sha-…`，其中只有一个固定版本的配置文件。仓库根目录锁定已发布版本，发布新版本后再统一更新三个镜像引用；源码的新提交不会自动改变正在部署的应用版本。
-
-以下保留原来的源码部署流程；已有环境继续参考[部署手册](docs/DEPLOYMENT.md)和[原镜像部署指南](docs/IMAGE_DEPLOYMENT.md)。
+首次安装使用上方「快速部署」即可。以下流程仅供原源码部署和已有环境参考，配置及数据卷与推荐方式不同，不要交叉执行。详见[部署手册](docs/DEPLOYMENT.md)和[原镜像部署指南](docs/IMAGE_DEPLOYMENT.md)。
 
 1. 按 [部署手册](docs/DEPLOYMENT.md) 准备私有备份目录、权限和独立密钥，保留空供应商白名单。
 2. 在隔离验收主机执行 `sudo sh deploy/ops.sh start` 和 `sudo sh deploy/ops.sh status`。
