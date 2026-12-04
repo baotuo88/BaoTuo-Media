@@ -10,15 +10,17 @@ def build(revision: str, destination: Path) -> None:
     destination.mkdir(parents=True, exist_ok=False)
     root=Path(__file__).resolve().parents[1]
     source=(root/'docker-compose.yml').read_text('utf-8')
-    expression='$'+'{IMAGE_TAG:?Set IMAGE_TAG to sha- followed by git rev-parse HEAD; wait for that GitHub build to succeed}'
-    assert source.count(expression)==3
+    pattern=r'(ghcr\.io/baotuo88/baotuo-media-(?:app|web|maintenance)):sha-[0-9a-f]{40}\b'
+    source,count=re.subn(pattern,lambda match:match[1]+':sha-'+revision,source)
+    if count!=3:
+        raise ValueError('Expected three pinned application images')
     # Downloaded files already carry the revision and need no checkout commands.
     source=source[source.index('x-app-image:'):]
     header=('# GitHub-built images pinned to commit '+revision+'\n'
             '# Start: docker compose up -d --wait\n'
             '# Installation code: docker compose exec app python -m app.bootstrap install-code\n'
             '# Open http://localhost:8096 to create the administrator.\n')
-    (destination/'docker-compose.yml').write_text(header+source.replace(expression,'sha-'+revision),encoding='utf-8',newline='\n')
+    (destination/'docker-compose.yml').write_text(header+source,encoding='utf-8',newline='\n')
 
 
 if __name__=='__main__':

@@ -20,7 +20,7 @@ AI 全平台自媒体创作工作站（个人自用 / Ubuntu 自托管 / 人工�
 - Tests: pytest + pytest-asyncio + Playwright 驱动本机 Chrome（没有独立 Vitest 套件，不登录或发布到第三方平台）
 
 ## 当前可运行的部分：Phase 8
-Windows 实测范围见 [Phase 9.1 验收报告](docs/PHASE9_1_VERIFICATION.md)。Ubuntu 实机部署尚未验收，Docker 配置尚未通过真实容器整栈验证。公开仓库准备情况见[检查单](docs/GITHUB_PUBLIC_RELEASE_CHECKLIST.md)。
+Windows 实测范围见 [Phase 9.1 验收报告](docs/PHASE9_1_VERIFICATION.md)。GitHub 的 Ubuntu 环境已通过容器新装、重启持久化、备份与恢复验收；用户自己的服务器仍需现场验证。公开仓库准备情况见[检查单](docs/GITHUB_PUBLIC_RELEASE_CHECKLIST.md)。
 
 运维支持 PostgreSQL 与素材配对备份、隔离恢复、只读巡检和管理员诊断。见 [Ubuntu 操作手册](docs/DEPLOYMENT.md) 和 [Phase 8 验证记录](docs/PHASE8_VERIFICATION.md)；隔离演练不等于生产部署验收。
 
@@ -69,24 +69,22 @@ $env:PUBLIC_BASE_URL = 'http://localhost:8096'
 
 ## Docker 测试部署（待现场验收）
 
-推荐 [git clone 后镜像部署](docs/QUICKSTART.md)：服务器只使用根目录的一个 `docker-compose.yml`，拉取 GitHub 构建的同版本镜像，无需 `.env` 或本地编译。数据库密码和应用密钥首次启动自动生成。先确认当前提交的 GitHub Actions 已全部成功，再执行：
+推荐 [git clone 后镜像部署](docs/QUICKSTART.md)：根目录的一个 `docker-compose.yml` 已写好通过验收并发布的镜像版本，无需设置镜像环境变量、创建 `.env` 或本地编译。数据库密码和应用密钥首次启动自动生成。
 
 ```sh
 git clone https://github.com/baotuo88/BaoTuo-Media.git
 cd BaoTuo-Media
-export IMAGE_TAG=sha-$(git rev-parse HEAD)
-docker compose --profile ops pull && docker compose up -d --wait
-docker compose exec app python -m app.bootstrap install-code
+docker compose up -d
 ```
 
-以后新开终端需重新设置 `IMAGE_TAG`。也可从成功工作流下载 `baotuo-quickstart-sha-…`，其中只有一个写好版本的 `docker-compose.yml`，无需 Git 或环境变量。首次网页初始化与远程访问方法见[部署说明](docs/QUICKSTART.md)。
+等待服务健康后，在同一目录获取安装码：
 
 ```sh
-docker compose up -d
+docker compose ps -a
 docker compose exec app python -m app.bootstrap install-code
 ```
 
-服务健康后打开 `http://localhost:8096`，输入安装码并创建管理员。远程访问方式见[单文件部署说明](docs/QUICKSTART.md)。请使用成功工作流下载的配置，其中所有应用镜像固定为同一次提交；仓库根目录的文件是构建模板，未指定版本时会停止并提示下载。服务器不会自动更新。
+打开 `http://localhost:8096`，输入安装码并创建管理员。远程访问方式见[单文件部署说明](docs/QUICKSTART.md)。也可下载成功工作流中的 `baotuo-quickstart-sha-…`，其中只有一个固定版本的配置文件。仓库根目录锁定已发布版本，发布新版本后再统一更新三个镜像引用；源码的新提交不会自动改变正在部署的应用版本。
 
 以下保留原来的源码部署流程；已有环境继续参考[部署手册](docs/DEPLOYMENT.md)和[原镜像部署指南](docs/IMAGE_DEPLOYMENT.md)。
 

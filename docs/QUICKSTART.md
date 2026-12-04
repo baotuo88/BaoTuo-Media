@@ -9,29 +9,28 @@
 ```sh
 git clone https://github.com/baotuo88/BaoTuo-Media.git
 cd BaoTuo-Media
-export IMAGE_TAG=sha-$(git rev-parse HEAD)
-docker compose --profile ops pull && docker compose up -d
+docker compose up -d
 docker compose ps -a
 ```
 
-只使用根目录的一个 `docker-compose.yml`，无需 `.env`、Node、Python 或本机编译。`IMAGE_TAG` 自动取当前检出的完整提交号，应用、网页、运维镜像使用同一版本。先拉齐镜像，成功后才启动服务；不要在拉取失败时继续启动。目录名以后不要改动，因为 Compose 用它区分卷和网络。
+只使用根目录的一个 `docker-compose.yml`，应用、网页、运维镜像的完整版本已经直接写入文件，指向同一次通过验收并发布的构建。无需设置镜像环境变量、创建 `.env`、安装 Node 或 Python，也不需要本机编译。Compose 首次启动会自动拉取缺少的镜像。目录名以后不要改动，因为 Compose 用它区分卷和网络。
 
-**必须等待当前提交的 GitHub Actions 全部成功。** 如果构建失败或还在运行，该提交的镜像可能不存在；出现 `manifest unknown` 时先核对工作流，不要改用 `latest`。若出现 `denied`，检查 GHCR 包是否允许公开拉取或使用有读取权限的账号登录。
+仓库配置当前锁定已发布的 `913693083f183613cea2f944584c717c94d5f3bb`，应用版本不再随当前 Git 提交自动变化。后续只有新版本发布成功后，才统一更新文件里的三个镜像引用，避免拉取到尚未发布或版本混用的镜像。镜像已开放匿名读取；若出现 `denied`，先检查 GHCR 网络和本机登录状态。
 
-`export` 仅对当前终端有效。以后重新登录服务器，执行 Compose 命令前先进入同一目录，再执行 `export IMAGE_TAG=sha-$(git rev-parse HEAD)`。更新时先备份和核对新版本，再 `git pull --ff-only`、重新设置 `IMAGE_TAG` 并执行上述拉取及启动命令；不要使用 `down -v`。
+以后重新登录服务器，只需进入同一目录即可执行 Compose 命令。更新时先备份和核对发布说明，再执行 `git pull --ff-only` 和 `docker compose up -d`；只有配置中的镜像版本发生变化才会升级应用。不要使用 `down -v`。
 
 ## 也可只下载一个文件
 
-在 GitHub 的成功工作流中下载 baotuo-quickstart-sha-…，解压到一个新的独立目录。下载内容只有一个 `docker-compose.yml`，已经写入该次构建的镜像版本；这种方式不需要 Git，也不需要设置 `IMAGE_TAG`。在下载文件所在目录执行：
+在 GitHub 的成功工作流中下载 baotuo-quickstart-sha-…，解压到一个新的独立目录。下载内容只有一个 `docker-compose.yml`，已经写入该次构建的镜像版本；这种方式不需要 Git。在下载文件所在目录执行：
 
 ```sh
-docker compose --profile ops pull && docker compose up -d
+docker compose up -d
 docker compose ps -a
 ```
 
 首次启动会下载镜像，生成独立随机秘密，初始化 PostgreSQL，并执行 Alembic。init 服务以 Exited (0) 结束是正常情况；等待 db、app、web 健康后打开浏览器。后续升级仍需主动下载并核对版本，服务器不会自动更新。
 
-两种方式都使用 GitHub 构建的镜像，不会在服务器构建。仓库根目录文件未指定 `IMAGE_TAG` 时会停止并提示设置；下载产物已写入版本。工作流不发布滚动 `latest` 标签；旧标签可能仍存在，请勿用于新部署。
+两种方式都直接使用写在配置中的 GitHub 镜像，不会在服务器构建。下载产物指向该次成功构建，仓库根目录指向最近明确选定的已发布版本。工作流不发布滚动 `latest` 标签；旧标签可能仍存在，请勿用于新部署。
 
 ## 首次网页初始化
 

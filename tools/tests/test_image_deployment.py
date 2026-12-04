@@ -90,9 +90,13 @@ class ImageDeploymentTests(unittest.TestCase):
         self.assertNotIn('ops_secrets:/run/baotuo:ro',services['app']['volumes'])
         self.assertIn('POSTGRES_PASSWORD_FILE',services['db']['environment'])
         compose=read_yaml('docker-compose.yml')
+        versions=set()
         for name in ('init','app','web','maintenance'):
-            self.assertIn('IMAGE_TAG:?',services[name]['image'])
-            self.assertNotIn('latest',services[name]['image'])
+            image=services[name]['image']
+            self.assertRegex(image,r'^ghcr\.io/baotuo88/baotuo-media-(app|web|maintenance):sha-[0-9a-f]{40}$')
+            versions.add(image.rsplit(':',1)[1])
+        self.assertEqual(len(versions),1)
+        self.assertNotIn('IMAGE_TAG',(ROOT/'docker-compose.yml').read_text('utf-8'))
         for service in services.values():
             self.assertNotIn('env_file',service)
             for mount in service.get('volumes',[]):

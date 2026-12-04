@@ -3,11 +3,15 @@ import hashlib
 import http.cookiejar
 import json
 import os
+from pathlib import Path
 import secrets
 import subprocess
+import tempfile
 import time
 import urllib.error
 import urllib.request
+
+from quickstart_bundle import build
 
 
 PROJECT='baotuo-quick-ci'
@@ -28,9 +32,19 @@ def compose(*args):
 def main():
     if os.getenv('GITHUB_ACTIONS')!='true':
         raise RuntimeError('Only run this test on an isolated GitHub runner')
-    os.environ.update(IMAGE_TAG='ci',APP_PORT='18096',PUBLIC_BASE_URL='http://localhost:18096')
+    # Test this commit's images, not the previously released version in the checkout.
+    revision=os.environ['GITHUB_SHA']
+    with tempfile.TemporaryDirectory(prefix='baotuo-compose-') as folder:
+        destination=Path(folder)/'quickstart'
+        build(revision,destination)
+        DC[-1]=str(destination/'docker-compose.yml')
+        verify(revision)
+
+
+def verify(revision):
+    os.environ.update(APP_PORT='18096',PUBLIC_BASE_URL='http://localhost:18096')
     for part in ('app','web','maintenance'):
-        subprocess.run(['docker','tag','baotuo-source-'+part,'ghcr.io/baotuo88/baotuo-media-'+part+':ci'],check=True)
+        subprocess.run(['docker','tag','baotuo-source-'+part,'ghcr.io/baotuo88/baotuo-media-'+part+':sha-'+revision],check=True)
     # The build uses postgres:16-bookworm for client tools, not the Alpine DB image.
     # Fresh runners must pull the runtime database before up --pull never.
     compose('pull','db')
