@@ -35,6 +35,8 @@ class Settings(BaseModel):
 
     @classmethod
     def from_env(cls) -> 'Settings':
+        from app.bootstrap import load_environment
+        load_environment()
         if not os.environ.get('DATABASE_URL'):
             raise RuntimeError('DATABASE_URL is required')
         return cls.model_validate({

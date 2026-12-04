@@ -6,6 +6,7 @@ import Workspace from './writing/Workspace';
 import Images from './images/Images';
 import Platform from './platform/Center';
 import Desk from './operations/Desk';
+import SystemSettings, {Setup} from './SystemSettings';
 
 type Admin = { id: string; username: string };
 const auth = (path: string, options?: RequestInit) => fetch(`/api/v1/auth/${path}`, {
@@ -17,12 +18,13 @@ function Workstation() {
   const [ready, setReady] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
+  const [setup, setSetup] = useState(false);
   const generation = useRef(0);
 
   function show(user: Admin | null) {
     setAdmin(user);
     setReady(true);
-    const path = user ? (/^\/admin\/(writing|images|platform|operations)(?:\/|$)/.test(location.pathname) || location.pathname === '/admin/providers' ? location.pathname : '/admin') : '/login';
+    const path = user ? (/^\/admin\/(writing|images|platform|operations)(?:\/|$)/.test(location.pathname) || ['/admin/providers','/admin/settings'].includes(location.pathname) ? location.pathname : '/admin') : '/login';
     if (location.pathname !== path) history.replaceState(null, '', path);
   }
 
@@ -31,6 +33,14 @@ function Workstation() {
     try {
       const r = await auth('me');
       const user = r.ok ? (await r.json()).data : null;
+      if(r.status===401){
+        const initial=await fetch('/api/v1/system/setup',{cache:'no-store'});
+        if(!initial.ok)throw Error();
+        const required=(await initial.json()).data.required;
+        if(current!==generation.current)return;
+        setSetup(required);
+        if(required){setReady(true);history.replaceState(null,'','/setup');return;}
+      }else if(r.ok){setSetup(false);}
       if (current !== generation.current) return;
       if (r.ok || r.status === 401) show(user);
       else throw Error();
@@ -76,6 +86,8 @@ function Workstation() {
     finally { setBusy(false); }
   }
 
+  if (setup) return <Setup complete={()=>{setSetup(false);show(null);setMessage('管理员已创建，请登录。');}}/>;
+  if (admin && location.pathname === '/admin/settings') return <SystemSettings/>;
   if (admin && /^\/admin\/writing(?:\/|$)/.test(location.pathname)) return <Workspace/>;
   if (admin && /^\/admin\/images(?:\/|$)/.test(location.pathname)) return <Images/>;
   if (admin && location.pathname === '/admin/platform') return <Platform/>;
@@ -85,6 +97,7 @@ function Workstation() {
     <small>个人工作站</small><h1>{!ready ? '正在连接' : admin ? '管理首页' : '管理员登录'}</h1>
     {ready && (admin ? <section><p>当前管理员　<strong>{admin.username}</strong></p>
       <p><a href="/admin/operations">审核与发布管理中心</a></p>
+      <p><a href="/admin/settings">系统设置</a></p>
       <p><a href="/admin/writing">创作工作台</a></p><p><a href="/admin/images">图片与素材中心</a></p><p><a href="/admin/platform">多平台内容中心</a></p><p><a href="/admin/providers">AI 供应商管理</a></p><button disabled={busy} onClick={signOut}>退出登录</button></section> : <form onSubmit={submit}>
       <label>管理员账号<input name="username" autoComplete="username" maxLength={80} required /></label>
       <label>密码<input name="password" type="password" autoComplete="current-password" maxLength={128} required /></label>

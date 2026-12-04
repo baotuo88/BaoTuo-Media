@@ -63,16 +63,58 @@ class ImageDeploymentTests(unittest.TestCase):
         metadata = next(step for step in job['steps'] if step.get('id') == 'meta')['with']
         self.assertIn('sha-${{ github.sha }}', metadata['tags'])
         self.assertEqual(metadata['flavor'], 'latest=false')
+        self.assertNotIn('latest', metadata['tags'])
 
     def test_deployment_bundle_contains_no_credentials_or_application_data(self):
         job = read_yaml('.github/workflows/phase0.yml')['jobs']['deployment-bundle']
-        upload = next(step for step in job['steps'] if step.get('uses', '').startswith('actions/upload-artifact@'))
+        upload = next(step for step in job['steps'] if step.get('with', {}).get('name', '').startswith('baotuo-deploy-'))
         paths = set(upload['with']['path'].splitlines())
         self.assertEqual(paths, {
             'deploy/docker-compose.images.yml', 'deploy/.env.example',
             'deploy/ops.sh', 'deploy/preflight.py', 'deploy/image-version.txt',
             'deploy/SHA256SUMS', 'docs/IMAGE_DEPLOYMENT.md', 'docs/DEPLOYMENT.md',
         })
+
+
+    def test_quickstart_separates_secrets_and_initialization(self):
+        services=read_yaml('docker-compose.yml')['services']
+        self.assertEqual(services['init']['network_mode'],'none')
+        self.assertEqual(services['db']['depends_on']['init']['condition'],'service_completed_successfully')
+        for service in services.values():
+            self.assertNotIn('build',service)
+            self.assertNotIn('container_name',service)
+        self.assertEqual(services['app']['environment']['AI_ALLOWED_BASE_URLS'],'')
+        self.assertNotIn('ports',services['db'])
+        self.assertNotIn('ports',services['app'])
+        self.assertIn('app_secrets:/run/baotuo:ro',services['app']['volumes'])
+        self.assertNotIn('ops_secrets:/run/baotuo:ro',services['app']['volumes'])
+        self.assertIn('POSTGRES_PASSWORD_FILE',services['db']['environment'])
+        compose=read_yaml('docker-compose.yml')
+        for name in ('init','app','web','maintenance'):
+            self.assertIn('IMAGE_TAG:?',services[name]['image'])
+            self.assertNotIn('latest',services[name]['image'])
+        for service in services.values():
+            self.assertNotIn('env_file',service)
+            for mount in service.get('volumes',[]):
+                self.assertIsInstance(mount,str)
+                self.assertIn(mount.split(':')[0],compose['volumes'])
+
+    def test_quickstart_bundle_pins_all_images(self):
+        import importlib.util
+        import tempfile
+        spec=importlib.util.spec_from_file_location('bundle',ROOT/'tools/quickstart_bundle.py')
+        module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
+        with tempfile.TemporaryDirectory() as folder:
+            dest=Path(folder)/'quickstart'
+            module.build('a'*40,dest)
+            compose=yaml.safe_load((dest/'docker-compose.yml').read_text('utf-8'))
+            self.assertEqual(set(p.name for p in dest.iterdir()),{'docker-compose.yml'})
+            for name in ('init','app','web','maintenance'):
+                self.assertTrue(compose['services'][name]['image'].endswith(':sha-'+'a'*40))
+            self.assertNotIn('IMAGE_TAG',(dest/'docker-compose.yml').read_text('utf-8'))
+        job=read_yaml('.github/workflows/phase0.yml')['jobs']['deployment-bundle']
+        upload=next(step for step in job['steps'] if step.get('with',{}).get('name','').startswith('baotuo-quickstart-'))
+        self.assertEqual(upload['with']['path'],'quickstart/docker-compose.yml')
 
 
 if __name__ == '__main__':

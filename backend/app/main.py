@@ -18,6 +18,7 @@ from app.core.logging import install_request_log
 from app.db.session import Database
 from app.api.platform import router as platform_router
 from app.api.operations import router as operations_router
+from app.api.system import router as system_router
 from app.services.platform_jobs import PlatformWorker
 
 
@@ -50,6 +51,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(image_router)
     app.include_router(platform_router)
     app.include_router(operations_router)
+    app.include_router(system_router)
     return app
 
 

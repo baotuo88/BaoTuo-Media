@@ -35,8 +35,8 @@ ENV PG16_BIN=/opt/pg16/bin
 # Scope PG client libraries to the client process, not Python or the web service.
 ENV BT_PG_LIB=/opt/pg16/lib
 RUN LD_LIBRARY_PATH=$BT_PG_LIB $PG16_BIN/pg_dump --version && LD_LIBRARY_PATH=$BT_PG_LIB $PG16_BIN/pg_restore --version
-ENTRYPOINT ["python","-m","app.maintenance"]
+ENTRYPOINT ["python","-m","app.bootstrap","run","python","-m","app.maintenance"]
 
 FROM base AS runtime
 EXPOSE 8000
-CMD ["/start.sh"]
+CMD ["python","-m","app.bootstrap","run","/start.sh"]

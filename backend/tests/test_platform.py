@@ -111,7 +111,9 @@ async def test_platform_queue(studio,monkeypatch):
     a=await submit(0); await asyncio.wait_for(started.wait(),4); b=await submit(1)
     assert (await data(c.get('platform/jobs/'+b['id'])))['status']=='queued'
     for j in (b,a): assert (await data(c.post('platform/jobs/'+j['id']+'/cancel')))['status']=='cancelled'
-    monkeypatch.setattr(w,'timeout',.02); assert (await wait(c,(await submit(1))['id']))['error_message']=='timeout'
+    with monkeypatch.context() as timeout_case:
+        timeout_case.setattr(w,'timeout',.02)
+        assert (await wait(c,(await submit(1))['id']))['error_message']=='timeout'
     async def broken(*args): raise ValueError('sensitive upstream body')
     monkeypatch.setattr(w.adapter,'adapt_document',broken); r=await wait(c,(await submit(2))['id']); assert r['error_message']=='adaptation_failed'
     assert (await data(c.get('platform/drafts/'+ds[2]['id'])))['status']=='failed'

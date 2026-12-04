@@ -58,6 +58,8 @@ async def require_admin(request: Request, db: Session, raw: Token) -> AppUser:
         supplied = request.headers.get('x-csrf-token', '')
         if not secrets.compare_digest(supplied.encode(), csrf_token(raw).encode()):
             forbidden()
+    from app.services.system_settings import configure_store
+    await configure_store(db, request.app.state.images.store)
     return user
 
 

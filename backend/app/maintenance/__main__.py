@@ -27,7 +27,17 @@ async def run(args):
     if cmd=='restore':
         print(json.dumps({'target_database':args.database,'target_media':str(args.media.absolute()),'create_only':True,'confirmed':args.confirm}),file=sys.stderr)
         return await restore(os.environ['BT_RESTORE_ADMIN_URL'],args.database,args.media,root,args.id,os.environ['BT_RESTORE_ROOT'],args.confirm)
-    if cmd=='retention': return retention(root,[int(os.environ.get(k,d)) for k,d in [('BT_KEEP_DAILY',7),('BT_KEEP_WEEKLY',4),('BT_KEEP_MONTHLY',6)]],args.delete)
+    if cmd=='retention':
+        from app.core.config import Settings
+        from app.db.session import Database
+        from app.services.system_settings import preferences
+        database = Database(Settings.from_env())
+        try:
+            async with database.sessions() as db:
+                policy = await preferences(db)
+        finally:
+            await database.engine.dispose()
+        return retention(root,[policy.keep_daily,policy.keep_weekly,policy.keep_monthly],args.delete)
     if cmd=='inspect':
         root=private(root,True)
         async with snapshot(os.environ['DATABASE_URL']) as c: _,report=await inspect(c,media)

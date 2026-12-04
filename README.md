@@ -69,7 +69,16 @@ $env:PUBLIC_BASE_URL = 'http://localhost:8096'
 
 ## Docker 测试部署（待现场验收）
 
-支持两种方式：现有源码构建，以及 [GitHub 自动构建镜像 / Ubuntu 拉取部署](docs/IMAGE_DEPLOYMENT.md)。镜像流程在测试通过后发布后端、网页和运维镜像到 GHCR，使用提交编号标签，同时提供部署包。先确认整个 GitHub 工作流发布成功，再执行 `sudo sh deploy/ops.sh --images start`；服务器不会自动更新。以下步骤为原来的源码构建方式。
+推荐[单文件镜像部署](docs/QUICKSTART.md)：服务器只需一个 `docker-compose.yml`，从 GitHub Actions 成功工作流下载 `baotuo-quickstart-sha-…` 即可获得。镜像版本已固定，数据库密码和应用密钥首次启动自动生成，无需源码、`.env` 或辅助脚本。
+
+```sh
+docker compose up -d
+docker compose exec app python -m app.bootstrap install-code
+```
+
+服务健康后打开 `http://localhost:8096`，输入安装码并创建管理员。远程访问方式见[单文件部署说明](docs/QUICKSTART.md)。请使用成功工作流下载的配置，其中所有应用镜像固定为同一次提交；仓库根目录的文件是构建模板，未指定版本时会停止并提示下载。服务器不会自动更新。
+
+以下保留原来的源码部署流程；已有环境继续参考[部署手册](docs/DEPLOYMENT.md)和[原镜像部署指南](docs/IMAGE_DEPLOYMENT.md)。
 
 1. 按 [部署手册](docs/DEPLOYMENT.md) 准备私有备份目录、权限和独立密钥，保留空供应商白名单。
 2. 在隔离验收主机执行 `sudo sh deploy/ops.sh start` 和 `sudo sh deploy/ops.sh status`。
@@ -87,7 +96,8 @@ $env:PUBLIC_BASE_URL = 'http://localhost:8096'
 - `docs/OPEN_SOURCE_AUDIT.md`：开源项目与许可证核查
 - `database/schema.sql`：初始数据库结构
 - `api/openapi.yaml`：已实现 API 的契约；`api/openapi.planned.yaml` 保留未实现的设计
-- `deploy/docker-compose.yml`：部署配置
+- `docker-compose.yml`：单文件部署，使用 GitHub 构建的镜像
+- `deploy/docker-compose.yml`：原源码构建配置
 - `deploy/.env.example`：环境变量模板
 - `codex/PHASED_TASKS.md`：Codex 分阶段执行任务
 

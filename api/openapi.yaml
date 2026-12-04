@@ -4997,6 +4997,216 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/system/setup:
+    get:
+      tags:
+      - 初始化与系统设置
+      summary: Setup Status
+      operationId: setup_status_api_v1_system_setup_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Result_SetupStatus_'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Unprocessable Entity
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Too Many Requests
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: Service Unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    post:
+      tags:
+      - 初始化与系统设置
+      summary: Setup
+      operationId: setup_api_v1_system_setup_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SetupInput'
+        required: true
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Result_SetupStatus_'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Unprocessable Entity
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Too Many Requests
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: Service Unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v1/system/preferences:
+    get:
+      tags:
+      - 初始化与系统设置
+      summary: Get Preferences
+      operationId: get_preferences_api_v1_system_preferences_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Result_Preferences_'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Unprocessable Entity
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Too Many Requests
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: Service Unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      security:
+      - adminSession: []
+    put:
+      tags:
+      - 初始化与系统设置
+      summary: Save Preferences
+      operationId: save_preferences_api_v1_system_preferences_put
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Preferences'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Result_Preferences_'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Unprocessable Entity
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Too Many Requests
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: Service Unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      security:
+      - adminSession: []
 components:
   schemas:
     Adapt:
@@ -6982,6 +7192,59 @@ components:
       - base_version
       - images
       title: Placement
+    Preferences:
+      properties:
+        media_quota_mib:
+          type: integer
+          maximum: 1048576.0
+          minimum: 32.0
+          title: Media Quota Mib
+          default: 1024
+        media_upload_mib:
+          type: integer
+          maximum: 24.0
+          minimum: 1.0
+          title: Media Upload Mib
+          default: 8
+        media_warn_percent:
+          type: integer
+          maximum: 100.0
+          minimum: 1.0
+          title: Media Warn Percent
+          default: 80
+        media_retain_days:
+          type: integer
+          maximum: 3650.0
+          minimum: 1.0
+          title: Media Retain Days
+          default: 30
+        queue_concurrency:
+          type: integer
+          maximum: 4.0
+          minimum: 1.0
+          title: Queue Concurrency
+          default: 1
+        keep_daily:
+          type: integer
+          maximum: 365.0
+          minimum: 1.0
+          title: Keep Daily
+          default: 7
+        keep_weekly:
+          type: integer
+          maximum: 104.0
+          minimum: 1.0
+          title: Keep Weekly
+          default: 4
+        keep_monthly:
+          type: integer
+          maximum: 120.0
+          minimum: 1.0
+          title: Keep Monthly
+          default: 6
+      additionalProperties: false
+      type: object
+      title: Preferences
     Preview:
       properties:
         values:
@@ -7526,6 +7789,15 @@ components:
       required:
       - data
       title: Result[ModelView]
+    Result_Preferences_:
+      properties:
+        data:
+          $ref: '#/components/schemas/Preferences'
+      additionalProperties: false
+      type: object
+      required:
+      - data
+      title: Result[Preferences]
     Result_PreviewData_:
       properties:
         data:
@@ -7580,6 +7852,15 @@ components:
       required:
       - data
       title: Result[RecordDetail]
+    Result_SetupStatus_:
+      properties:
+        data:
+          $ref: '#/components/schemas/SetupStatus'
+      additionalProperties: false
+      type: object
+      required:
+      - data
+      title: Result[SetupStatus]
     Result_StorageView_:
       properties:
         data:
@@ -7907,6 +8188,44 @@ components:
       - mode
       - selected_route
       title: RunView
+    SetupInput:
+      properties:
+        installation_code:
+          type: string
+          maxLength: 128
+          minLength: 1
+          format: password
+          title: Installation Code
+          writeOnly: true
+        username:
+          type: string
+          maxLength: 80
+          minLength: 1
+          title: Username
+        password:
+          type: string
+          maxLength: 128
+          minLength: 15
+          format: password
+          title: Password
+          writeOnly: true
+      additionalProperties: false
+      type: object
+      required:
+      - installation_code
+      - username
+      - password
+      title: SetupInput
+    SetupStatus:
+      properties:
+        required:
+          type: boolean
+          title: Required
+      additionalProperties: false
+      type: object
+      required:
+      - required
+      title: SetupStatus
     StorageView:
       properties:
         used:

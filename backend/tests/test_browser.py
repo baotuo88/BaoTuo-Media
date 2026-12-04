@@ -1,5 +1,7 @@
 """Opt in with BT_TEST_CHROME, Playwright installed, and a freshly built frontend/dist."""
 import os
+import json
+import asyncio
 import re
 import secrets
 import socket
@@ -20,8 +22,117 @@ from app.services.auth import create_admin
 from conftest import BACKEND
 
 
+async def check_platform_recovery(page, tmp_path):
+    """A failed save must survive refresh and edits until explicitly resolved."""
+    from playwright.async_api import expect
+    from urllib.parse import parse_qs, urlsplit
+    location = urlsplit(page.url)
+    origin = f'{location.scheme}://{location.netloc}'
+    draft_id = parse_qs(location.query)['draft'][0]
+    endpoint = origin + '/api/v1/platform/drafts/' + draft_id
+    key = 'bt-platform:' + draft_id
+    pattern = '**/api/v1/platform/drafts/*'
+    body = page.get_by_label('平台稿 Markdown 正文')
+    recovery = page.get_by_role('region', name='未同步的平台稿')
+
+    async def cached():
+        return await page.evaluate('(key) => sessionStorage.getItem(key)', key)
+
+    async def choose(button, accept):
+        answered = asyncio.get_running_loop().create_future()
+
+        async def answer(dialog):
+            try:
+                await (dialog.accept() if accept else dialog.dismiss())
+                answered.set_result(None)
+            except Exception as exc:
+                answered.set_exception(exc)
+
+        page.once('dialog', answer)
+        await page.get_by_role('button', name=button).click()
+        await asyncio.wait_for(answered, 5)
+
+    async def failed_save(text):
+        await page.route(pattern, lambda r: r.abort() if r.request.method == 'PUT' else r.continue_())
+        await body.fill(text)
+        await expect(page.get_by_role('alert')).to_be_visible()
+        await expect(body).to_be_enabled()
+        await page.unroute(pattern)
+        return await cached()
+
+    original = await failed_save('平台稿断网未同步正文')
+    await page.reload()
+    await expect(recovery).to_be_visible()
+    await expect(page.get_by_label('平台稿标题', exact=True)).to_be_disabled()
+    await expect(body).to_be_disabled()
+    await expect(page.get_by_role('button', name='图片', exact=True)).to_be_disabled()
+    assert await cached() == original
+    async with page.expect_download() as download:
+        await page.get_by_role('button', name='下载本地副本').click()
+    exported = tmp_path / 'platform-recovery.json'
+    await (await download.value).save_as(exported)
+    assert json.loads(exported.read_text('utf-8')) == json.loads(original)
+    await expect(body).to_be_disabled()
+    assert await cached() == original
+    await choose('恢复未同步编辑', False)
+    await expect(body).to_be_disabled()
+    assert await cached() == original
+    await choose('恢复未同步编辑', True)
+    await expect(page.get_by_text('平台稿已保存', exact=True)).to_be_visible()
+    assert await cached() is None
+    await page.reload()
+    await expect(body).to_have_value('平台稿断网未同步正文')
+
+    original = await failed_save('版本冲突前的未同步正文')
+    server = (await (await page.request.get(endpoint)).json())['data']
+    csrf = (await (await page.request.get(origin + '/api/v1/auth/csrf')).json())['data']['token']
+    response = await page.request.put(endpoint, headers={'X-CSRF-Token': csrf}, data={
+        'base_version': server['adaptation_version'], 'title': '服务器另外保存的标题',
+        'body': '服务器另外保存的正文', 'summary': '', 'tags': [], 'hashtags': [],
+    })
+    assert response.ok
+    newer = (await response.json())['data']
+    await page.reload()
+    await expect(recovery.get_by_text('服务器版本已变化', exact=False)).to_be_visible()
+    await expect(body).to_be_disabled()
+    assert await cached() == original
+    await recovery.get_by_text('对照未同步内容与服务器稿', exact=True).click()
+    await expect(recovery.get_by_text('版本冲突前的未同步正文', exact=False)).to_be_visible()
+    await expect(recovery.get_by_text('服务器另外保存的正文', exact=False)).to_be_visible()
+    await choose('恢复未同步编辑', True)
+    await expect(page.get_by_text('平台稿已保存', exact=True)).to_be_visible()
+    restored = (await (await page.request.get(endpoint)).json())['data']
+    assert restored['body'] == '版本冲突前的未同步正文'
+    assert restored['adaptation_version'] == newer['adaptation_version'] + 1
+    assert await cached() is None
+
+    original = await failed_save('仅在明确丢弃后删除的副本')
+    await page.reload()
+    await expect(recovery).to_be_visible()
+    await choose('丢弃本地副本，保留服务器稿', False)
+    assert await cached() == original
+    await choose('丢弃本地副本，保留服务器稿', True)
+    await expect(recovery).to_have_count(0)
+    await expect(body).to_have_value(restored['body'])
+    await expect(body).to_be_enabled()
+    assert await cached() is None
+
+    # Invalid storage contents must also be protected, without crashing rendering.
+    await page.evaluate('([key, raw]) => sessionStorage.setItem(key, raw)', [key, '{invalid-copy'])
+    await page.reload()
+    await expect(recovery.get_by_text('本地副本格式无法读取', exact=False)).to_be_visible()
+    await expect(page.get_by_role('button', name='恢复未同步编辑')).to_be_disabled()
+    await expect(body).to_be_disabled()
+    assert await cached() == '{invalid-copy'
+    await choose('丢弃本地副本，保留服务器稿', True)
+    await expect(body).to_be_enabled()
+    await body.fill('本地独立平台稿')
+    await expect(page.get_by_text('平台稿已保存', exact=True)).to_be_visible()
+
+
 @pytest.mark.skipif(not os.getenv('BT_TEST_CHROME'), reason='Opt-in real Chrome UI verification')
-async def test_auth_ui(migrated_url,tmp_path,monkeypatch):
+@pytest.mark.parametrize('managed', [False, True])
+async def test_auth_ui(migrated_url,tmp_path,monkeypatch,managed):
     monkeypatch.setenv('MEDIA_ROOT',str(tmp_path/'media'))
     from playwright.async_api import async_playwright, expect
     dist = BACKEND.parent / 'frontend/dist'
@@ -47,12 +158,24 @@ async def test_auth_ui(migrated_url,tmp_path,monkeypatch):
                 time.sleep(.05)
             assert server.started
             password = secrets.token_urlsafe(24)
-            async with db.sessions() as s:
-                await create_admin(s, 'browser-admin', password)
+            if managed:
+                code=secrets.token_hex(32)
+                secret=tmp_path/'install_code';secret.write_text(code);secret.chmod(0o400)
+                monkeypatch.setenv('BT_MANAGED_SECRETS',str(tmp_path))
+            else:
+                async with db.sessions() as s:
+                    await create_admin(s, 'browser-admin', password)
             async with async_playwright() as p:
                 browser = await p.chromium.launch(executable_path=os.environ['BT_TEST_CHROME'], headless=True)
                 page = await browser.new_page(viewport={'width': 390, 'height': 844})
                 await page.goto(origin + '/admin')
+                if managed:
+                    await expect(page).to_have_url(origin+'/setup')
+                    await page.get_by_label('安装码',exact=True).fill(code)
+                    await page.get_by_label('管理员账号',exact=True).fill('browser-admin')
+                    await page.get_by_label('管理员密码',exact=True).fill(password)
+                    await page.get_by_label('确认密码',exact=True).fill(password)
+                    await page.get_by_role('button',name='创建管理员',exact=True).click()
                 await expect(page).to_have_url(origin + '/login')
                 await page.get_by_label('管理员账号').fill('browser-admin')
                 await page.get_by_label('密码').fill('invalid')
@@ -66,6 +189,13 @@ async def test_auth_ui(migrated_url,tmp_path,monkeypatch):
                     await page.reload()
                     await expect(page.get_by_text('browser-admin')).to_be_visible()
                     if action == 'logout':
+                        await page.get_by_role('link',name='系统设置',exact=True).click()
+                        await page.get_by_label('容量预警百分比').fill('75')
+                        await page.get_by_role('button',name='保存系统设置').click()
+                        await expect(page.get_by_text('设置已保存，将用于后续请求和任务；无需重启。')).to_be_visible()
+                        await page.reload()
+                        await expect(page.get_by_label('容量预警百分比')).to_have_value('75')
+                        await page.get_by_role('link',name='管理首页').click()
                         assert await page.evaluate("async()=> (await fetch('/api/v1/auth/logout',{method:'POST'})).status") == 403
                         await page.get_by_role('link',name='图片与素材中心').click()
                         await page.get_by_label('图片描述').fill('浏览器图像验收')
@@ -148,6 +278,7 @@ async def test_auth_ui(migrated_url,tmp_path,monkeypatch):
                         await expect(page.get_by_text('平台稿已保存',exact=True)).to_be_visible()
                         await page.reload()
                         await expect(page.get_by_label('平台稿 Markdown 正文')).to_have_value('本地独立平台稿')
+                        await check_platform_recovery(page, tmp_path)
                         await page.get_by_role('button',name='图片',exact=True).click()
                         await page.get_by_label('已采纳素材').select_option(index=1)
                         await page.get_by_role('button',name='插入图片').click()

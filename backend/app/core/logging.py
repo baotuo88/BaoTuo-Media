@@ -22,7 +22,7 @@ def install_request_log(app: FastAPI) -> None:
         try:
             response = await call_next(request)
             response.headers['X-Request-ID'] = request_id
-            if request.url.path.startswith('/api/v1/auth/'):
+            if request.url.path.startswith(('/api/v1/auth/', '/api/v1/system/')):
                 response.headers['Cache-Control'] = 'no-store'
             status = response.status_code
             return response

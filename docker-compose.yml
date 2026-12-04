@@ -1,0 +1,143 @@
+# Single-file deployment using images built and published by GitHub Actions.
+# Download baotuo-quickstart-sha-... from GitHub Actions for a ready-to-run file.
+# A source checkout requires an explicit published version.
+# Start the downloaded file: docker compose up -d
+# First login: docker compose exec app python -m app.bootstrap install-code
+# Open http://localhost:8096 and create the administrator account.
+# GitHub's quickstart download pins all images to the same verified revision.
+x-app-image: &app-image ghcr.io/baotuo88/baotuo-media-app:${IMAGE_TAG:?Download the version-pinned docker-compose.yml from a successful GitHub build}
+x-logs: &logs
+  driver: json-file
+  options: {max-size: '10m', max-file: '3'}
+
+services:
+  init:
+    image: *app-image
+    user: '0:0'
+    command: [python, -m, app.bootstrap, init]
+    restart: 'no'
+    network_mode: none
+    read_only: true
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    cap_add: [CHOWN, FOWNER, DAC_OVERRIDE]
+    volumes:
+      - app_secrets:/secrets/app
+      - db_secrets:/secrets/db
+      - ops_secrets:/secrets/ops
+      - drill_secrets:/secrets/drill
+      - postgres_data:/state/postgres
+      - media_data:/state/media
+      - backup_data:/state/backups
+      - drill_media:/state/drills
+    logging: *logs
+    mem_limit: 128m
+
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: baotuo_media
+      POSTGRES_USER: baotuo
+      POSTGRES_PASSWORD_FILE: /run/baotuo/db_password
+    volumes: [postgres_data:/var/lib/postgresql/data, 'db_secrets:/run/baotuo:ro']
+    depends_on: {init: {condition: service_completed_successfully}}
+    healthcheck:
+      test: [CMD-SHELL, 'pg_isready -U baotuo -d baotuo_media']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    networks: [internal]
+    logging: *logs
+    mem_limit: 768m
+
+  app:
+    image: *app-image
+    restart: unless-stopped
+    init: true
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    environment:
+      APP_ENV: production
+      BT_MANAGED_SECRETS: /run/baotuo
+      AI_ALLOWED_BASE_URLS: ''
+      # For a domain, edit the default below to your browser's HTTPS origin.
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-http://localhost:8096}
+      MEDIA_ROOT: /data/media
+      BACKUP_ROOT: /data/backups
+      EXPORT_ROOT: /data/media/exports
+    volumes: ['app_secrets:/run/baotuo:ro', media_data:/data/media, 'backup_data:/data/backups:ro']
+    depends_on: {db: {condition: service_healthy}}
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health',timeout=4).close()"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 45s
+    networks: [internal]
+    logging: *logs
+    mem_limit: 1536m
+
+  web:
+    image: ghcr.io/baotuo88/baotuo-media-web:${IMAGE_TAG:?Download the version-pinned docker-compose.yml from a successful GitHub build}
+    restart: unless-stopped
+    # Edit bind address/port here if needed; no .env file is required.
+    ports: ['${APP_BIND:-127.0.0.1}:${APP_PORT:-8096}:8080']
+    depends_on: {app: {condition: service_healthy}}
+    healthcheck:
+      test: [CMD, wget, -q, -O, /dev/null, 'http://127.0.0.1:8080/api/v1/health']
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    networks: [internal]
+    logging: *logs
+    mem_limit: 128m
+
+  maintenance:
+    profiles: [ops]
+    image: ghcr.io/baotuo88/baotuo-media-maintenance:${IMAGE_TAG:?Download the version-pinned docker-compose.yml from a successful GitHub build}
+    command: [diagnose]
+    environment:
+      BT_MANAGED_SECRETS: /run/baotuo
+      BT_MANAGED_ROLE: ops
+      MEDIA_ROOT: /data/media
+      BACKUP_ROOT: /data/backups
+      BT_RESTORE_ROOT: /data/drills
+    volumes: ['ops_secrets:/run/baotuo:ro', 'media_data:/data/media:ro', backup_data:/data/backups, drill_media:/data/drills]
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    networks: [internal, drill]
+    logging: *logs
+    mem_limit: 768m
+
+  drill-db:
+    profiles: [drill]
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: drill
+      POSTGRES_PASSWORD_FILE: /run/baotuo/drill_password
+    volumes: [drill_pg:/var/lib/postgresql/data, 'drill_secrets:/run/baotuo:ro']
+    depends_on: {init: {condition: service_completed_successfully}}
+    networks: [drill]
+    healthcheck:
+      test: [CMD, pg_isready, -U, drill, -d, postgres]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    logging: *logs
+    mem_limit: 512m
+
+volumes:
+  app_secrets:
+  db_secrets:
+  ops_secrets:
+  drill_secrets:
+  postgres_data:
+  media_data:
+  backup_data:
+  drill_media:
+  drill_pg:
+
+networks:
+  internal:
+  drill: {internal: true}

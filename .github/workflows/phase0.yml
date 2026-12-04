@@ -41,7 +41,9 @@ jobs:
           IMAGE_TAG: sha-${{ github.sha }}
           COMPOSE_PROJECT_NAME: baotuo-ci-images
         run: docker compose --env-file deploy/.env.example -f deploy/docker-compose.images.yml --profile ops --profile drill config --quiet
-      - run: docker compose --env-file deploy/.env.example -f deploy/docker-compose.yml --profile ops build app web maintenance
+      - run: docker compose -p baotuo-source --env-file deploy/.env.example -f deploy/docker-compose.yml --profile ops build app web maintenance
+      - name: Fresh managed Compose deployment, restart and recovery
+        run: python tools/smoke_quickstart.py
 
   publish:
     needs: verify
@@ -109,12 +111,19 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-      - name: Record deployment version and file checksums
+      - name: Generate single-file deployment with published image versions
         env:
           REVISION: ${{ github.sha }}
         run: |
           printf 'IMAGE_TAG=sha-%s\n' "$REVISION" > deploy/image-version.txt
           sha256sum deploy/docker-compose.images.yml deploy/.env.example deploy/ops.sh deploy/preflight.py deploy/image-version.txt > deploy/SHA256SUMS
+          python tools/quickstart_bundle.py "$REVISION" quickstart
+      - uses: actions/upload-artifact@v4
+        with:
+          name: baotuo-quickstart-sha-${{ github.sha }}
+          retention-days: 90
+          if-no-files-found: error
+          path: quickstart/docker-compose.yml
       - uses: actions/upload-artifact@v4
         with:
           name: baotuo-deploy-sha-${{ github.sha }}

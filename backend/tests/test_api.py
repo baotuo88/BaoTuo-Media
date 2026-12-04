@@ -68,12 +68,14 @@ def test_contracts():
     validate(live)
     validate(planned)
     assert live == create_app().openapi()
-    assert {p for p in live['paths'] if not p.startswith(('/api/v1/writing/','/api/v1/images/','/api/v1/platform/'))} == {'/api/v1/maintenance/status','/api/v1/health', *('/api/v1/auth/' + p for p in ('login', 'logout', 'me', 'csrf')),
+    assert {p for p in live['paths'] if not p.startswith(('/api/v1/writing/','/api/v1/images/','/api/v1/platform/'))} == {'/api/v1/system/setup','/api/v1/system/preferences','/api/v1/maintenance/status','/api/v1/health', *('/api/v1/auth/' + p for p in ('login', 'logout', 'me', 'csrf')),
                                   *('/api/v1/' + p for p in ('providers', 'providers/{provider_id}', 'providers/{provider_id}/key',
                                     'providers/{provider_id}/test', 'providers/{provider_id}/models', 'models', 'models/{model_id}'))}
     for name in ('me', 'csrf', 'logout'):
         op = next(iter(live['paths']['/api/v1/auth/' + name].values()))
         assert op['security'] == [{'adminSession': []}]
+    for op in live['paths']['/api/v1/system/preferences'].values():
+        assert op['security']==[{'adminSession': []}]
     assert len(planned['paths']) == 13 and planned['info']['x-status'] == 'planned'
     for p, ops in live['paths'].items():
         if p.startswith(('/api/v1/writing/','/api/v1/images/','/api/v1/platform/')):

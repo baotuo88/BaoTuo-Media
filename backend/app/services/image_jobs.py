@@ -69,6 +69,9 @@ class ImageWorker(WritingWorker):
     async def execute(self,row):
         start=monotonic(); created=[]; p=row.payload['params']
         try:
+            from app.services.system_settings import configure_store
+            async with self.ai.sessions() as db:
+                await configure_store(db, self.store)
             async with asyncio.timeout(self.timeout):
                 pictures=[]
                 for i in range(p['count']):

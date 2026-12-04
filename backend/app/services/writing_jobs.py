@@ -36,16 +36,27 @@ class WritingWorker:
         if self.loop and not self.loop.done():
             self.loop.cancel()
             await asyncio.gather(self.loop, return_exceptions=True)
+        tasks = list(self.running.values())
+        for task in tasks:
+            task.cancel()
+        await asyncio.gather(*tasks, return_exceptions=True)
+        self.running.clear()
 
     async def claim(self):
         async with self.ai.sessions.begin() as db:
             await db.execute(select(func.pg_advisory_xact_lock(self.lock)))
             q = select(BackgroundJob).where(BackgroundJob.job_type==self.kind)
-            active = await db.scalar(q.where(BackgroundJob.status=='running').with_for_update())
-            if active:
-                if active.locked_at > now()-timedelta(seconds=self.lease):
-                    return None
-                await self.finish(db, active, 'failed', 'worker_interrupted')
+            from app.services.system_settings import preferences
+            limit = (await preferences(db)).queue_concurrency
+            active = (await db.scalars(q.where(BackgroundJob.status=='running').with_for_update())).all()
+            live = 0
+            for job in active:
+                if job.locked_at > now()-timedelta(seconds=self.lease):
+                    live += 1
+                else:
+                    await self.finish(db, job, 'failed', 'worker_interrupted')
+            if live >= limit:
+                return None
             row = await db.scalar(q.where(BackgroundJob.status=='queued').order_by(BackgroundJob.created_at).limit(1).with_for_update())
             if row:
                 row.status, row.locked_at, row.attempts = 'running', now(), 1
@@ -54,17 +65,17 @@ class WritingWorker:
     async def drain(self):
         while True:
             self.wakeup.clear()
-            row = await self.claim()
-            if row is None:
+            while (row := await self.claim()) is not None:
+                self.running[row.id] = asyncio.create_task(self.execute(row))
+            if not self.running:
                 if self.wakeup.is_set():
                     continue
                 return
-            task = asyncio.create_task(self.execute(row))
-            self.running[row.id] = task
-            try:
-                await asyncio.gather(task, return_exceptions=True)
-            finally:
-                self.running.pop(row.id, None)
+            await asyncio.wait(self.running.values(), return_when=asyncio.FIRST_COMPLETED)
+            for id, task in list(self.running.items()):
+                if task.done():
+                    await asyncio.gather(task, return_exceptions=True)
+                    self.running.pop(id, None)
 
     async def finish(self, db, row, status, error=None, result=None, elapsed=None):
         p = row.payload
