@@ -1,0 +1,753 @@
+openapi: 3.1.0
+info:
+  title: BaoTuo Media API - planned operations
+  version: 1.0.0
+  description: Historical design only. Phase 6 and 7 platform, review and manual tracking operations use /api/v1/platform and are documented in openapi.yaml. These historical aliases are not mounted.
+  x-status: planned
+servers:
+- url: /api/v1
+security:
+- sessionCookie: []
+components:
+  securitySchemes:
+    sessionCookie:
+      type: apiKey
+      in: cookie
+      name: bt_session
+  schemas:
+    Error:
+      type: object
+      properties:
+        code:
+          type: string
+        message:
+          type: string
+      required:
+      - code
+      - message
+    DocumentInput:
+      type: object
+      properties:
+        title:
+          type: string
+          maxLength: 300
+        body_markdown:
+          type: string
+        summary:
+          type: string
+        persona_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        idea_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+      required:
+      - title
+      - body_markdown
+    AdaptRequest:
+      type: object
+      properties:
+        platform_keys:
+          type: array
+          items:
+            type: string
+          minItems: 1
+        persona_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        instructions:
+          type: string
+      required:
+      - platform_keys
+    IdeaInput:
+      type: object
+      properties:
+        title:
+          type: string
+          maxLength: 300
+        summary:
+          type: string
+      required:
+      - title
+    Page:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+        page:
+          type: integer
+          minimum: 1
+        page_size:
+          type: integer
+          minimum: 1
+          maximum: 100
+        total:
+          type: integer
+          minimum: 0
+      required:
+      - items
+      - page
+      - page_size
+      - total
+    JobAccepted:
+      type: object
+      properties:
+        job_id:
+          type: string
+          format: uuid
+      required:
+      - job_id
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          $ref: '#/components/schemas/Error'
+      required:
+      - error
+  parameters:
+    page:
+      in: query
+      name: page
+      schema:
+        type: integer
+        minimum: 1
+        default: 1
+    page_size:
+      in: query
+      name: page_size
+      schema:
+        type: integer
+        minimum: 1
+        default: 20
+        maximum: 100
+paths:
+  /dashboard:
+    get:
+      summary: Dashboard summary
+      responses:
+        '200':
+          description: Dashboard data
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    additionalProperties: true
+                required:
+                - data
+        default:
+          description: Error response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      x-status: planned
+  /ideas:
+    get:
+      summary: List ideas
+      responses:
+        '200':
+          description: Idea list
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Page'
+                required:
+                - data
+        default:
+          description: Error response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      x-status: planned
+      parameters:
+      - $ref: '#/components/parameters/page'
+      - $ref: '#/components/parameters/page_size'
+    post:
+      summary: Create idea
+      responses:
+        '201':
+          description: Idea created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    additionalProperties: true
+                required:
+                - data
+        default:
+          description: Error response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      x-status: planned
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/IdeaInput'
+  /ideas/{idea_id}:
+    get:
+      summary: Get idea
+      responses:
+        '200':
+          description: Idea
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    additionalProperties: true
+                required:
+                - data
+        default:
+          description: Error response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      x-status: planned
+    patch:
+      summary: Update idea
+      responses:
+        '200':
+          description: Updated
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    additionalProperties: true
+                required:
+                - data
+        default:
+          description: Error response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      x-status: planned
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              minProperties: 1
+    delete:
+      summary: Archive/delete idea
+      responses:
+        '204':
+          description: Deleted
+        default:
+          description: Error response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      x-status: planned
+    parameters:
+    - in: path
+      name: idea_id
+      required: true
+      schema:
+        type: string
+        format: uuid
+  /documents:
+    get:
+      summary: List documents
+      responses:
+        '200':
+          description: Document list
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Page'
+                required:
+                - data
+        default:
+          description: Error response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      x-status: planned
+      parameters:
+      - $ref: '#/components/parameters/page'
+      - $ref: '#/components/parameters/page_size'
+    post:
+      summary: Create document
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DocumentInput'
+      responses:
+        '201':
+          description: Document created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    additionalProperties: true
+                required:
+                - data
+        default:
+          description: Error response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      x-status: planned
+  /documents/{document_id}:
+    get:
+      summary: Get document
+      responses:
+        '200':
+          description: Document
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    additionalProperties: true
+                required:
+                - data
+        default:
+          description: Error response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      x-status: planned
+    patch:
+      summary: Update document and create version snapshot
+      responses:
+        '200':
+          description: Updated
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    additionalProperties: true
+                required:
+                - data
+        default:
+          description: Error response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      x-status: planned
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              minProperties: 1
+    parameters:
+    - in: path
+      name: document_id
+      required: true
+      schema:
+        type: string
+        format: uuid
+  /documents/{document_id}/generate:
+    post:
+      summary: Generate outline or draft using configured LLM
+      responses:
+        '202':
+          description: Job queued
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/JobAccepted'
+                required:
+                - data
+        default:
+          description: Error response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      x-status: planned
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                task_type:
+                  type: string
+              required:
+              - task_type
+    parameters:
+    - in: path
+      name: document_id
+      required: true
+      schema:
+        type: string
+        format: uuid
+  /documents/{document_id}/adapt:
+    post:
+      summary: Generate platform-specific drafts (does not publish)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdaptRequest'
+      responses:
+        '202':
+          description: Adaptation job queued
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/JobAccepted'
+                required:
+                - data
+        default:
+          description: Error response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      x-status: planned
+    parameters:
+    - in: path
+      name: document_id
+      required: true
+      schema:
+        type: string
+        format: uuid
+  /platform-drafts/{draft_id}:
+    get:
+      summary: Get platform draft
+      responses:
+        '200':
+          description: Platform draft
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    additionalProperties: true
+                required:
+                - data
+        default:
+          description: Error response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      x-status: planned
+    patch:
+      summary: Edit platform draft
+      responses:
+        '200':
+          description: Updated
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    additionalProperties: true
+                required:
+                - data
+        default:
+          description: Error response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      x-status: planned
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              minProperties: 1
+    parameters:
+    - in: path
+      name: draft_id
+      required: true
+      schema:
+        type: string
+        format: uuid
+  /platform-drafts/{draft_id}/preview:
+    get:
+      summary: Render platform preview
+      responses:
+        '200':
+          description: Preview
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    additionalProperties: true
+                required:
+                - data
+        default:
+          description: Error response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      x-status: planned
+    parameters:
+    - in: path
+      name: draft_id
+      required: true
+      schema:
+        type: string
+        format: uuid
+  /platform-drafts/{draft_id}/export:
+    post:
+      summary: Export markdown/html/txt/json/zip; no external publishing
+      responses:
+        '200':
+          description: Export artifact
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    additionalProperties: true
+                required:
+                - data
+        default:
+          description: Error response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      x-status: planned
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                format:
+                  type: string
+                  enum:
+                  - markdown
+                  - html
+                  - txt
+                  - json
+                  - zip
+              required:
+              - format
+    parameters:
+    - in: path
+      name: draft_id
+      required: true
+      schema:
+        type: string
+        format: uuid
+  /platform-drafts/{draft_id}/checklist:
+    get:
+      summary: Get manual publishing checklist
+      responses:
+        '200':
+          description: Checklist
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    additionalProperties: true
+                required:
+                - data
+        default:
+          description: Error response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      x-status: planned
+    parameters:
+    - in: path
+      name: draft_id
+      required: true
+      schema:
+        type: string
+        format: uuid
+  /publishing-records:
+    get:
+      summary: List manual publishing records
+      responses:
+        '200':
+          description: Records
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Page'
+                required:
+                - data
+        default:
+          description: Error response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      x-status: planned
+      parameters:
+      - $ref: '#/components/parameters/page'
+      - $ref: '#/components/parameters/page_size'
+    post:
+      summary: Record that user manually published a platform draft
+      responses:
+        '201':
+          description: Record created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    additionalProperties: true
+                required:
+                - data
+        default:
+          description: Error response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      x-status: planned
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                platform_draft_id:
+                  type: string
+                  format: uuid
+                published_url:
+                  type: string
+                  format: uri
+              required:
+              - platform_draft_id
+  /media:
+    get:
+      summary: List media assets
+      responses:
+        '200':
+          description: Media list
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Page'
+                required:
+                - data
+        default:
+          description: Error response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      x-status: planned
+      parameters:
+      - $ref: '#/components/parameters/page'
+      - $ref: '#/components/parameters/page_size'
+    post:
+      summary: Upload media
+      responses:
+        '201':
+          description: Uploaded
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    additionalProperties: true
+                required:
+                - data
+        default:
+          description: Error response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      x-status: planned
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                file:
+                  type: string
+                  format: binary
+              required:
+              - file

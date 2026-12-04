@@ -1,0 +1,244 @@
+"""Opt in with BT_TEST_CHROME, Playwright installed, and a freshly built frontend/dist."""
+import os
+import re
+import secrets
+import socket
+import threading
+import time
+
+import pytest
+import uvicorn
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
+from sqlalchemy import func, update
+
+from app.core.config import Settings
+from app.db.session import Database
+from app.main import create_app
+from app.models import AdminSession
+from app.services.auth import create_admin
+from conftest import BACKEND
+
+
+@pytest.mark.skipif(not os.getenv('BT_TEST_CHROME'), reason='Opt-in real Chrome UI verification')
+async def test_auth_ui(migrated_url,tmp_path,monkeypatch):
+    monkeypatch.setenv('MEDIA_ROOT',str(tmp_path/'media'))
+    from playwright.async_api import async_playwright, expect
+    dist = BACKEND.parent / 'frontend/dist'
+    with socket.socket() as sock:
+        sock.bind(('127.0.0.1', 0))
+        origin = f'http://127.0.0.1:{sock.getsockname()[1]}'
+        settings = Settings(database_url=migrated_url, public_origin=origin)
+        app = create_app(settings)
+        app.mount('/assets', StaticFiles(directory=dist / 'assets'))
+
+        @app.get('/{path:path}')
+        async def spa(path: str):
+            return FileResponse(dist / 'index.html')
+
+        server = uvicorn.Server(uvicorn.Config(app, access_log=False, log_level='error'))
+        thread = threading.Thread(target=server.run, kwargs={'sockets': [sock]}, daemon=True)
+        thread.start()
+        db = Database(settings)
+        try:
+            for _ in range(100):
+                if server.started:
+                    break
+                time.sleep(.05)
+            assert server.started
+            password = secrets.token_urlsafe(24)
+            async with db.sessions() as s:
+                await create_admin(s, 'browser-admin', password)
+            async with async_playwright() as p:
+                browser = await p.chromium.launch(executable_path=os.environ['BT_TEST_CHROME'], headless=True)
+                page = await browser.new_page(viewport={'width': 390, 'height': 844})
+                await page.goto(origin + '/admin')
+                await expect(page).to_have_url(origin + '/login')
+                await page.get_by_label('管理员账号').fill('browser-admin')
+                await page.get_by_label('密码').fill('invalid')
+                await page.get_by_role('button', name='登录').click()
+                await expect(page.get_by_role('alert')).to_have_text('账号或密码不正确。')
+                for action in ('logout', 'expire'):
+                    await page.get_by_label('管理员账号').fill('browser-admin')
+                    await page.get_by_label('密码').fill(password)
+                    await page.get_by_role('button', name='登录').click()
+                    await expect(page).to_have_url(origin + '/admin')
+                    await page.reload()
+                    await expect(page.get_by_text('browser-admin')).to_be_visible()
+                    if action == 'logout':
+                        assert await page.evaluate("async()=> (await fetch('/api/v1/auth/logout',{method:'POST'})).status") == 403
+                        await page.get_by_role('link',name='图片与素材中心').click()
+                        await page.get_by_label('图片描述').fill('浏览器图像验收')
+                        await page.get_by_role('button',name='提交 Mock 任务').click()
+                        await page.get_by_alt_text('Mock 生成结果').click()
+                        sample=page.locator('img.asset-full'); await expect(sample).to_be_visible()
+                        assert await sample.evaluate('async img=>{await img.decode();return img.naturalWidth>0 && img.naturalHeight>0}')
+                        await page.get_by_role('button',name='人工采纳').click()
+                        await expect(page.get_by_text('采纳于',exact=False)).to_be_visible()
+                        await page.get_by_role('link',name='管理首页').click()
+                        await page.get_by_role('link', name='创作工作台').click()
+                        await page.get_by_role('link',name='标题工厂').click()
+                        await page.get_by_label('主题',exact=True).fill('阳台种植')
+                        await page.get_by_role('button',name='生成建议').click()
+                        await expect(page.get_by_role('button',name='收藏').first).to_be_visible()
+                        await page.get_by_role('link', name='AI 选题').click()
+                        await page.get_by_label('主题',exact=True).fill('周末园艺')
+                        await page.get_by_role('button',name='生成建议').click()
+                        await page.get_by_role('button',name='创建文章').first.click()
+                        await page.get_by_label('Markdown 正文').fill('## 我的草稿\n\n保留人工正文')
+                        await expect(page.get_by_text('v2',exact=True)).to_be_visible()
+                        await page.reload()
+                        await expect(page.get_by_label('Markdown 正文')).to_have_value('## 我的草稿\n\n保留人工正文')
+                        await page.get_by_role('button',name='Markdown 预览').click()
+                        await expect(page.get_by_role('heading',name='我的草稿')).to_be_visible()
+                        await page.get_by_role('button',name='返回编辑').click()
+                        await page.route('**/api/v1/writing/documents/*',lambda r: r.abort() if r.request.method=='PUT' else r.continue_())
+                        await page.get_by_label('Markdown 正文').fill('故障恢复样稿')
+                        await expect(page.get_by_text('未同步，请重试或刷新后恢复本地稿',exact=False)).to_be_visible()
+                        await page.unroute('**/api/v1/writing/documents/*')
+                        await page.reload()
+                        page.once('dialog',lambda dialog:dialog.accept())
+                        await page.get_by_role('button',name='恢复本地稿').click()
+                        await expect(page.get_by_text('v3',exact=True)).to_be_visible()
+                        await expect(page.get_by_label('Markdown 正文')).to_have_value('故障恢复样稿')
+                        source_url=page.url
+                        await page.get_by_text('AI 编辑与创作',exact=False).click()
+                        await page.get_by_role('button',name='生成建议').click()
+                        await expect(page.get_by_role('button',name='采纳建议')).to_be_visible()
+                        await expect(page.get_by_label('Markdown 正文')).to_have_value('故障恢复样稿')
+                        await page.get_by_role('button',name=re.compile('^v2 ·')).click()
+                        page.once('dialog',lambda dialog:dialog.accept())
+                        await page.get_by_role('button',name='恢复此版本').click()
+                        await expect(page.get_by_text('v4',exact=True)).to_be_visible()
+                        await expect(page.get_by_label('Markdown 正文')).to_have_value('## 我的草稿\n\n保留人工正文')
+                        await page.get_by_text('文章配图 · 0').click()
+                        selector=page.get_by_label('选择素材'); await selector.select_option(index=1)
+                        asset_id=await selector.input_value()
+                        await page.get_by_label('使用位置').select_option('cover')
+                        page.once('dialog',lambda dialog:dialog.accept())
+                        await page.get_by_role('button',name='插入或设置图片').click()
+                        await expect(page.get_by_text('v5',exact=True)).to_be_visible()
+                        page.once('dialog',lambda dialog:dialog.accept())
+                        await page.get_by_title('取消关联').click()
+                        await expect(page.get_by_text('v6',exact=True)).to_be_visible()
+                        result=await page.evaluate('''async id=>{const token=(await (await fetch('/api/v1/auth/csrf')).json()).data.token;
+                            const r=await fetch('/api/v1/images/assets/delete',{method:'POST',headers:{'Content-Type':'application/json','X-CSRF-Token':token},body:JSON.stringify({ids:[id]})});return [r.status,(await r.json()).error.code]}''',asset_id)
+                        assert result==[409,'asset_referenced']
+                        await page.get_by_role('link',name='管理首页').click()
+                        await page.get_by_role('link',name='多平台内容中心').click()
+                        await page.set_viewport_size({'width':1280,'height':900})
+                        await page.get_by_label('源文章',exact=True).select_option(index=1)
+                        await page.get_by_label('固定源文版本').select_option('5')
+                        center_url=page.url
+                        await page.get_by_label('目标平台').select_option('wechat')
+                        await page.get_by_role('button',name='创建独立平台稿').click()
+                        await page.get_by_role('button',name='提交 Mock 适配').click()
+                        await expect(page.get_by_label('平台稿标题')).to_have_value(re.compile('编辑手记'))
+                        await page.get_by_role('button',name='预览与检查').click()
+                        await expect(page.get_by_text('本地模拟预览，不代表平台最终发布效果。')).to_be_visible()
+                        await expect(page.locator('article.platform-preview img')).to_have_attribute('src',re.compile(asset_id))
+                        await page.goto(center_url)
+                        await page.get_by_label('源文章',exact=True).select_option(index=1)
+                        await page.get_by_label('固定源文版本').select_option('3')
+                        await page.get_by_label('目标平台').select_option('xiaohongshu')
+                        await page.get_by_role('button',name='创建独立平台稿').click()
+                        await page.get_by_role('button',name='提交 Mock 适配').click()
+                        await expect(page.get_by_label('平台稿标题')).to_have_value(re.compile('体验笔记'))
+                        await page.get_by_label('平台稿 Markdown 正文').fill('本地独立平台稿')
+                        await expect(page.get_by_text('平台稿已保存',exact=True)).to_be_visible()
+                        await page.reload()
+                        await expect(page.get_by_label('平台稿 Markdown 正文')).to_have_value('本地独立平台稿')
+                        await page.get_by_role('button',name='图片',exact=True).click()
+                        await page.get_by_label('已采纳素材').select_option(index=1)
+                        await page.get_by_role('button',name='插入图片').click()
+                        await page.get_by_label('图片说明').fill('浏览器图片')
+                        await page.get_by_role('button',name='确认图片安排').click()
+                        await page.get_by_text('创建独立裁切图',exact=True).click()
+                        await page.get_by_label('输出宽度').fill('96')
+                        await page.get_by_label('输出高度').fill('64')
+                        async with page.expect_response(lambda r:r.url.endswith('/crop') and r.request.method=='POST') as cropped:
+                            await page.get_by_role('button',name='确认居中裁切并用于本稿').click()
+                        assert (await cropped.value).ok
+                        await page.get_by_role('button',name='预览与检查').click()
+                        await expect(page.get_by_text('本地模拟预览，不代表平台最终发布效果。')).to_be_visible()
+                        preview_img=page.get_by_alt_text('浏览器图片'); await expect(preview_img).to_be_visible()
+                        assert await preview_img.evaluate('async img=>{await img.decode();return img.naturalWidth===96 && img.naturalHeight===64}')
+                        await page.get_by_role('button',name='导出与发布').click()
+                        await expect(page.get_by_role('button',name='登记发布结果')).to_be_disabled()
+                        await page.get_by_role('button',name='送审').click()
+                        await page.get_by_role('button',name='确认审核通过').click()
+                        async with page.expect_download() as dl: await page.get_by_role('button',name='下载 ZIP').click()
+                        assert (await dl.value).suggested_filename.endswith('.zip')
+                        await expect(page.get_by_role('button',name='登记发布结果')).to_be_disabled()
+                        entry=page.get_by_role('link',name='打开平台入口'); assert await entry.get_attribute('target')=='_blank'
+                        await expect(entry).to_have_attribute('href','https://creator.xiaohongshu.com/')
+                        await page.get_by_role('link',name='管理首页').click()
+                        await page.get_by_role('link',name='审核与发布管理中心').click()
+                        await page.locator('article.candidate a').first.click()
+                        await expect(page.get_by_role('heading',name='审核历史')).to_be_visible()
+                        await page.get_by_label('审核意见').fill('本机浏览器验收')
+                        await page.get_by_role('button',name='退回编辑').click()
+                        await expect(page.get_by_role('button',name='提交审核')).to_be_visible()
+                        review_url=page.url
+                        await page.get_by_role('link',name='打开平台稿编辑器').click()
+                        await page.get_by_label('平台稿 Markdown 正文').fill('人工退回后的独立修订')
+                        await expect(page.get_by_text('平台稿已保存',exact=True)).to_be_visible()
+                        await page.goto(review_url)
+                        await page.get_by_role('button',name='提交审核').click()
+                        await page.get_by_role('button',name='开始审核').click()
+                        await page.get_by_role('button',name='审核通过',exact=True).click()
+                        await expect(page.get_by_role('status')).to_have_text('已记录：审核通过')
+                        await page.get_by_role('link',name='人工发布',exact=True).click()
+                        await page.locator('article.candidate a').first.click()
+                        await page.get_by_role('button',name='创建发布记录').click()
+                        save_pub=page.get_by_role('button',name='保存发布登记')
+                        await expect(save_pub).to_be_disabled()
+                        await page.get_by_label('发布链接').fill('https://example.invalid/browser-fixture')
+                        await page.get_by_label('发布时间').fill('2020-10-01T10:00')
+                        await page.get_by_label('我已在第三方平台手动发布').check()
+                        await page.get_by_label('发布内容对应审核修订').check()
+                        await expect(save_pub).to_be_disabled()
+                        await page.get_by_label('确认发布平台为').check()
+                        await save_pub.click()
+                        await page.get_by_text('发布时的正文',exact=True).click()
+                        await expect(page.locator('details pre').filter(has_text='人工退回后的独立修订')).to_be_visible()
+                        await page.get_by_label('指标数值').fill('120')
+                        await page.get_by_label('统计时间').fill('2021-10-01T10:00')
+                        await page.get_by_role('button',name='保存人工指标').click()
+                        await expect(page.get_by_text('已保存人工观测值')).to_be_visible()
+                        await page.get_by_role('link',name='记录与运营').click()
+                        await expect(page.get_by_text('阅读量　120')).to_be_visible()
+                        await page.goto(source_url)
+                        await expect(page.get_by_label('Markdown 正文')).to_have_value('## 我的草稿\n\n保留人工正文')
+                        assert await page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+                        await page.set_viewport_size({'width':390,'height':844})
+                        await page.get_by_role('link',name='管理首页').click()
+                        await page.get_by_role('link', name='AI 供应商管理').click()
+                        await page.get_by_role('button', name='新增供应商').click()
+                        await page.get_by_label('供应商名称').fill('Browser provider')
+                        await page.get_by_label('Base URL').fill('https://provider.invalid/v1')
+                        await page.get_by_role('button', name='保存供应商').click()
+                        await page.get_by_role('button', name='测试连接').click()
+                        await expect(page.get_by_role('alert')).to_contain_text('尚未配置 API Key')
+                        await page.get_by_role('button', name='新增模型').click()
+                        await page.get_by_label('模型名称').fill('demo-text')
+                        await page.get_by_label('同类型默认').check()
+                        await page.get_by_role('button', name='保存模型').click()
+                        await expect(page.get_by_text('demo-text', exact=True)).to_be_visible()
+                        await page.get_by_label('筛选模型类型').select_option('image')
+                        await expect(page.get_by_text('没有符合条件的模型。')).to_be_visible()
+                        assert await page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+                        await page.get_by_role('link', name='管理首页').click()
+                        await page.get_by_role('button', name='退出登录').click()
+                    else:
+                        async with db.sessions.begin() as s:
+                            await s.execute(update(AdminSession).values(expires_at=func.now()))
+                        await page.reload()
+                    await expect(page).to_have_url(origin + '/login')
+                    assert await page.evaluate("async()=> (await fetch('/api/v1/auth/me')).status") == 401
+                assert await page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+                await browser.close()
+        finally:
+            server.should_exit = True
+            thread.join(timeout=10)
+            await db.engine.dispose()

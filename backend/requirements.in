@@ -1,0 +1,11 @@
+# Target: CPython 3.12, Windows development and Linux production.
+fastapi>=0.115,<1
+pydantic>=2,<3
+sqlalchemy[asyncio]>=2.0,<3
+alembic>=1.14,<2
+asyncpg>=0.30,<1
+uvicorn>=0.34,<1
+argon2-cffi>=25.1,<26
+httpx>=0.28,<1
+cryptography>=46,<51
+pillow==13.0.0

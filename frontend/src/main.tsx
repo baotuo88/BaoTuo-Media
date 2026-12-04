@@ -1,0 +1,95 @@
+import { createRoot } from 'react-dom/client';
+import { useState, useEffect, useRef, type FormEvent } from 'react';
+import './style.css';
+import Providers from './Providers';
+import Workspace from './writing/Workspace';
+import Images from './images/Images';
+import Platform from './platform/Center';
+import Desk from './operations/Desk';
+
+type Admin = { id: string; username: string };
+const auth = (path: string, options?: RequestInit) => fetch(`/api/v1/auth/${path}`, {
+  credentials: 'same-origin', cache: 'no-store', ...options,
+});
+
+function Workstation() {
+  const [admin, setAdmin] = useState<Admin | null>(null);
+  const [ready, setReady] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState('');
+  const generation = useRef(0);
+
+  function show(user: Admin | null) {
+    setAdmin(user);
+    setReady(true);
+    const path = user ? (/^\/admin\/(writing|images|platform|operations)(?:\/|$)/.test(location.pathname) || location.pathname === '/admin/providers' ? location.pathname : '/admin') : '/login';
+    if (location.pathname !== path) history.replaceState(null, '', path);
+  }
+
+  async function restore() {
+    const current = ++generation.current;
+    try {
+      const r = await auth('me');
+      const user = r.ok ? (await r.json()).data : null;
+      if (current !== generation.current) return;
+      if (r.ok || r.status === 401) show(user);
+      else throw Error();
+    } catch {
+      if (current === generation.current) { show(null); setMessage('无法连接工作站，请稍后重试。'); }
+    }
+  }
+
+  useEffect(() => {
+    void restore();
+    const refresh = () => { if (document.visibilityState === 'visible') void restore(); };
+    document.addEventListener('visibilitychange', refresh);
+    const timer = setInterval(refresh, 60_000);
+    return () => { clearInterval(timer); document.removeEventListener('visibilitychange', refresh); };
+  }, []);
+
+  async function submit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const form = e.currentTarget;
+    const data = new FormData(form);
+    setBusy(true); setMessage(''); ++generation.current;
+    try {
+      const r = await auth('login', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-BT-Login': '1' },
+        body: JSON.stringify({ username: data.get('username'), password: data.get('password') }) });
+      if (r.ok) { form.reset(); ++generation.current; show((await r.json()).data); }
+      else if (r.status === 429) setMessage(`尝试次数过多，请在 ${Math.max(1, Math.ceil(Number(r.headers.get('Retry-After') || 900) / 60))} 分钟后重试。`);
+      else if (r.status === 401) setMessage('账号或密码不正确。');
+      else setMessage('登录请求未完成，请检查工作站地址后重试。');
+    } catch { setMessage('无法连接工作站，请稍后重试。'); }
+    finally { setBusy(false); }
+  }
+
+  async function signOut() {
+    setBusy(true); setMessage(''); ++generation.current;
+    try {
+      const c = await auth('csrf');
+      if (c.status === 401) { show(null); return; }
+      if (!c.ok) throw Error();
+      const r = await auth('logout', { method: 'POST', headers: { 'X-CSRF-Token': (await c.json()).data.token } });
+      if (!r.ok && r.status !== 401) throw Error();
+      ++generation.current; show(null);
+    } catch { setMessage('未能确认退出，请重试。'); }
+    finally { setBusy(false); }
+  }
+
+  if (admin && /^\/admin\/writing(?:\/|$)/.test(location.pathname)) return <Workspace/>;
+  if (admin && /^\/admin\/images(?:\/|$)/.test(location.pathname)) return <Images/>;
+  if (admin && location.pathname === '/admin/platform') return <Platform/>;
+  if (admin && location.pathname === '/admin/operations') return <Desk/>;
+  if (admin && location.pathname === '/admin/providers') return <><header><b>B</b> BaoTuo Media <a href="/admin">管理首页</a></header><Providers/></>;
+  return <><header><b aria-hidden="true">B</b> BaoTuo Media</header><main>
+    <small>个人工作站</small><h1>{!ready ? '正在连接' : admin ? '管理首页' : '管理员登录'}</h1>
+    {ready && (admin ? <section><p>当前管理员　<strong>{admin.username}</strong></p>
+      <p><a href="/admin/operations">审核与发布管理中心</a></p>
+      <p><a href="/admin/writing">创作工作台</a></p><p><a href="/admin/images">图片与素材中心</a></p><p><a href="/admin/platform">多平台内容中心</a></p><p><a href="/admin/providers">AI 供应商管理</a></p><button disabled={busy} onClick={signOut}>退出登录</button></section> : <form onSubmit={submit}>
+      <label>管理员账号<input name="username" autoComplete="username" maxLength={80} required /></label>
+      <label>密码<input name="password" type="password" autoComplete="current-password" maxLength={128} required /></label>
+      <button disabled={busy}>{busy ? '登录中…' : '登录'}</button></form>)}
+    <p role="alert">{message}</p></main></>;
+}
+
+createRoot(document.getElementById('root')!).render(<Workstation />);

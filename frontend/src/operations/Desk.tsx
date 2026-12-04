@@ -1,0 +1,20 @@
+import {useState} from 'react';
+import {ListChecks,Send,ChartNoAxesCombined} from 'lucide-react';
+import {Item,Profile} from '../platform/common';
+import {Pages,State,useRows} from '../writing/shared';
+import {root,states,stamp} from './shared';
+import Review from './Review';
+import {Records,RecordPage} from './Tracking';
+
+type Row=Item&{created_at:string;source_title:string;image_count:number;reviewer:string|null;reviewed_at:string|null;approved_at:string|null;last_exported_at:string|null;publication_count:number;last_published_at:string|null;publication_status:string|null};
+function Queue({publish}:{publish:boolean}){
+ const [page,P]=useState(1),[filter,F]=useState<Record<string,string>>({}),[dp,DP]=useState(1);const profiles=useRows<Profile>('platform/profiles',true),docs=useRows<{id:string;title:string}>('documents?page='+dp);
+ const query=new URLSearchParams(Object.entries(filter).filter(([,v])=>v));query.set('page',String(page));if(publish)query.set('ready','true');const list=useRows<Row>('platform/drafts?'+query,true);
+ function field(k:string,v:string){F({...filter,[k]:v});P(1)}
+ const select=(key:string,label:string,options:[string,string][]) => <label>{label}<select aria-label={label} value={filter[key]||''} onChange={e=>field(key,e.target.value)}><option value="">全部</option>{options.map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label>;
+ return <><h1>{publish?'人工发布中心':'内容审核中心'}</h1><div className="fields"><label>搜索稿件<input value={filter.keyword||''} onChange={e=>field('keyword',e.target.value)} placeholder="标题或正文"/></label>{select('platform','目标平台',profiles.rows.map(p=>[p.platform_key,p.display_name]))}</div>
+ <details><summary>筛选条件</summary><div className="fields">{select('source','来源文章',docs.rows.map(x=>[x.id,x.title]))}{select('review_state','审核状态',['submitted','reviewing','approved','rejected','changes_requested','withdrawn','published'].map(k=>[k,states[k]]))}{select('status','平台稿状态',Object.entries(states).filter(([k])=>!['running','queued','cancelled','success','deleted','ready'].includes(k)))}{publish&&select('publication_state','发布结果',['ready','failed','published','deleted'].map(k=>[k,states[k]]))}
+ {(Object.entries({since:'创建起日',until:'创建止日',updated_since:'更新起日',updated_until:'更新止日',...(publish?{published_since:'发布起日',published_until:'发布止日'}:{})})).map(([k,v])=><label key={k}>{v}<input type="date" value={filter[k]||''} onChange={e=>field(k,e.target.value)}/></label>)}</div>{(dp>1||docs.more)&&<Pages page={dp} set={DP} more={docs.more}/>}</details>
+ <State loading={list.loading} empty={!list.rows.length} error={list.error||profiles.error||docs.error}/>{list.rows.map(d=><article className="candidate" key={d.id}><div className="model-row"><a href={`${root}?area=${publish?'publish':'review'}&draft=${d.id}`}>{d.title||'无标题'}</a><strong>{states[d.status]} · v{d.adaptation_version}</strong></div><p>{d.platform} · 源文：{d.source_title||'未知'} · {d.image_count} 张图片</p><small>创建 {stamp(d.created_at)}　更新 {stamp(d.updated_at)}　最近审核 {d.reviewer||'未知'} / {stamp(d.reviewed_at)}</small>{publish&&<small>审核通过 {stamp(d.approved_at)}　导出 {stamp(d.last_exported_at)}　登记 {d.publication_count} 次 · {states[d.publication_status||'ready']}　最近发布 {stamp(d.last_published_at)}</small>}</article>)}<Pages page={page} set={P} more={list.more}/></>
+}
+export default function Desk(){const q=new URLSearchParams(location.search),area=q.get('area')||'review',id=q.get('draft'),record=q.get('record');return <><header><b>B</b> BaoTuo Media <a href="/admin">管理首页</a></header><section className="catalog writing ops"><nav><a href={root} aria-current={area==='review'?'page':undefined}><ListChecks size={18}/> 内容审核</a><a href={root+'?area=publish'} aria-current={area==='publish'?'page':undefined}><Send size={18}/> 人工发布</a><a href={root+'?area=records'} aria-current={area==='records'?'page':undefined}><ChartNoAxesCombined size={18}/> 记录与运营</a></nav>{area==='records'?(record?<RecordPage id={record}/>:<Records/>):id?<Review id={id} publish={area==='publish'}/>:<Queue publish={area==='publish'}/>}</section></>}
