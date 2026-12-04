@@ -187,7 +187,10 @@ async def test_auth_ui(migrated_url,tmp_path,monkeypatch):
                         await page.get_by_role('button',name='提交审核').click()
                         await page.get_by_role('button',name='开始审核').click()
                         await page.get_by_role('button',name='审核通过',exact=True).click()
-                        await expect(page.get_by_role('status')).to_have_text('已记录：审核通过')
+                        # Review history can expose a second loading status while
+                        # the action notice is updating; target the actual notice.
+                        await expect(page.get_by_role('status').filter(
+                            has_text='已记录：审核通过')).to_have_text('已记录：审核通过')
                         await page.get_by_role('link',name='人工发布',exact=True).click()
                         await page.locator('article.candidate a').first.click()
                         await page.get_by_role('button',name='创建发布记录').click()
