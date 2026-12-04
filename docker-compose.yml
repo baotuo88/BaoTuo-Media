@@ -1,11 +1,12 @@
 # Single-file deployment using images built and published by GitHub Actions.
 # After git clone: docker compose up -d
-# All application images below are pinned to an already published, verified build.
+# Update: docker compose pull && docker compose up -d
+# Stable images are promoted only after verification and all image builds succeed.
 # No image version environment variable or .env file is required.
 # First login: docker compose exec app python -m app.bootstrap install-code
 # Open http://localhost:8096 and create the administrator account.
 # GitHub's quickstart download pins all images to the same verified revision.
-x-app-image: &app-image ghcr.io/baotuo88/baotuo-media-app:sha-913693083f183613cea2f944584c717c94d5f3bb
+x-app-image: &app-image ghcr.io/baotuo88/baotuo-media-app:stable
 x-logs: &logs
   driver: json-file
   options: {max-size: '10m', max-file: '3'}
@@ -79,7 +80,7 @@ services:
     mem_limit: 1536m
 
   web:
-    image: ghcr.io/baotuo88/baotuo-media-web:sha-913693083f183613cea2f944584c717c94d5f3bb
+    image: ghcr.io/baotuo88/baotuo-media-web:stable
     restart: unless-stopped
     # Edit bind address/port here if needed; no .env file is required.
     ports: ['${APP_BIND:-127.0.0.1}:${APP_PORT:-8096}:8080']
@@ -95,7 +96,8 @@ services:
 
   maintenance:
     profiles: [ops]
-    image: ghcr.io/baotuo88/baotuo-media-maintenance:sha-913693083f183613cea2f944584c717c94d5f3bb
+    image: ghcr.io/baotuo88/baotuo-media-maintenance:stable
+    pull_policy: always
     command: [diagnose]
     environment:
       BT_MANAGED_SECRETS: /run/baotuo

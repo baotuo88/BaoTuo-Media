@@ -10,10 +10,12 @@ def build(revision: str, destination: Path) -> None:
     destination.mkdir(parents=True, exist_ok=False)
     root=Path(__file__).resolve().parents[1]
     source=(root/'docker-compose.yml').read_text('utf-8')
-    pattern=r'(ghcr\.io/baotuo88/baotuo-media-(?:app|web|maintenance)):sha-[0-9a-f]{40}\b'
+    pattern=r'(ghcr\.io/baotuo88/baotuo-media-(?:app|web|maintenance)):(?:stable|sha-[0-9a-f]{40})\b'
     source,count=re.subn(pattern,lambda match:match[1]+':sha-'+revision,source)
     if count!=3:
-        raise ValueError('Expected three pinned application images')
+        raise ValueError('Expected three application image references')
+    # Pinned maintenance shares the bundle revision and works with cached images.
+    source=source.replace('    pull_policy: always\n', '    pull_policy: missing\n')
     # Downloaded files already carry the revision and need no checkout commands.
     source=source[source.index('x-app-image:'):]
     header=('# GitHub-built images pinned to commit '+revision+'\n'

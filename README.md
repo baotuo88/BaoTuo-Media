@@ -12,7 +12,7 @@ cd BaoTuo-Media
 docker compose up -d
 ```
 
-**只使用根目录的一个 `docker-compose.yml`。** 文件已写入 GitHub 构建并发布的同版本镜像，启动时自动拉取；不需要 `.env`、`export IMAGE_TAG`、Node、Python 或本地编译。数据库密码和应用密钥在首次启动时自动生成，数据保存在 Docker 持久化卷中。
+**只使用根目录的一个 `docker-compose.yml`。** 文件使用 GitHub 检查并发布的 `stable` 镜像，首次启动时自动拉取；不需要 `.env`、`export IMAGE_TAG`、Node、Python 或本地编译。数据库密码和应用密钥在首次启动时自动生成，数据保存在 Docker 持久化卷中。
 
 ### 首次登录
 
@@ -41,11 +41,13 @@ ssh -L 8096:127.0.0.1:8096 用户名@服务器IP
 升级前先备份并阅读版本说明，在原部署目录执行：
 
 ```sh
-git pull --ff-only
+docker compose pull
 docker compose up -d
 ```
 
-配置固定使用已发布的镜像版本；只有文件中的镜像版本变化才会升级应用。无需设置环境变量，也不会因源码提交变化自动切换镜像。不要改动部署目录名、卷名或用 `docker compose down -v` 更新，以免连接到另一套数据或删除数据卷。
+`pull` 下载新稳定版，`up -d` 应用更新；日常镜像更新不需要 `git pull` 或修改版本号。只有检查和全部镜像构建通过后才更新 `stable`，服务器不会自行升级。若后续版本变更了部署配置，仍需按发布说明同步该配置。不要改动部署目录名、卷名或用 `docker compose down -v` 更新，以免连接到另一套数据或删除数据卷。
+
+已有配置若仍使用 `:sha-…`，第一次需按[旧版本切换步骤](docs/QUICKSTART.md#已有固定版本切换到-stable)将三个应用镜像改成 `:stable`；之后就能一直用上面的两条命令。
 
 也可只下载成功工作流中的 `baotuo-quickstart-sha-…`，解压后用其中的 `docker-compose.yml` 启动。备份、密钥保管、恢复和后台设置详见[部署说明](docs/QUICKSTART.md)。
 

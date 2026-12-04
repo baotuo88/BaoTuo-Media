@@ -13,11 +13,39 @@ docker compose up -d
 docker compose ps -a
 ```
 
-只使用根目录的一个 `docker-compose.yml`，应用、网页、运维镜像的完整版本已经直接写入文件，指向同一次通过验收并发布的构建。无需设置镜像环境变量、创建 `.env`、安装 Node 或 Python，也不需要本机编译。Compose 首次启动会自动拉取缺少的镜像。目录名以后不要改动，因为 Compose 用它区分卷和网络。
+只使用根目录的一个 `docker-compose.yml`，应用、网页、运维镜像使用 `stable` 标签。无需设置镜像环境变量、创建 `.env`、安装 Node 或 Python，也不需要本机编译。Compose 首次启动会自动拉取缺少的镜像。目录名以后不要改动，因为 Compose 用它区分卷和网络。
 
-仓库配置当前锁定已发布的 `913693083f183613cea2f944584c717c94d5f3bb`，应用版本不再随当前 Git 提交自动变化。后续只有新版本发布成功后，才统一更新文件里的三个镜像引用，避免拉取到尚未发布或版本混用的镜像。镜像已开放匿名读取；若出现 `denied`，先检查 GHCR 网络和本机登录状态。
+`main` 的验证、三个镜像发布和固定版本下载包全部完成后，才由单独的串行任务更新 `stable`。过时构建不会覆盖当前主分支版本；更新失败会尝试恢复原来的镜像摘要。镜像已开放匿名读取；若出现 `denied`，先检查 GHCR 网络和本机登录状态。
 
-以后重新登录服务器，只需进入同一目录即可执行 Compose 命令。更新时先备份和核对发布说明，再执行 `git pull --ff-only` 和 `docker compose up -d`；只有配置中的镜像版本发生变化才会升级应用。不要使用 `down -v`。
+以后重新登录服务器，进入同一目录，先备份和核对发布说明，再执行：
+
+```sh
+docker compose pull
+docker compose up -d
+docker compose ps -a
+```
+
+只有 `pull` 成功后才执行 `up -d`；不需要 `git pull` 或手动修改版本号。`up -d` 返回后用 `ps -a` 确认 db、app、web 健康（init 为 Exited (0)）。普通 `pull` 不包含 ops profile，默认配置中的 maintenance 使用 `pull_policy: always`，运行备份或巡检时会先检查远程镜像。仅镜像更新可沿用现有配置；发布说明若要求调整端口、环境或卷等部署配置，仍需同步相应修改。不要使用 `down -v`。
+
+### 已有固定版本切换到 stable
+
+适用于根目录单文件部署及同格式下载包；原 `deploy/` 部署方式参见对应手册。确认 `stable` 发布任务成功后，在**原部署目录**先完成备份，再执行以下一次性切换。它仅替换三个应用镜像标签，保留你原有的域名、端口、目录和卷设置：
+
+```sh
+cp docker-compose.yml "docker-compose.yml.before-stable-$(date +%Y%m%d-%H%M%S).bak"
+sed -i -E 's#(ghcr.io/baotuo88/baotuo-media-(app|web|maintenance)):sha-[0-9a-f]{40}#\1:stable#g' docker-compose.yml
+```
+
+同时在 `maintenance:` 服务的 `image:` 同级加入（已有则更新）`pull_policy: always`，例如：
+
+```yaml
+  maintenance:
+    profiles: [ops]
+    image: ghcr.io/baotuo88/baotuo-media-maintenance:stable
+    pull_policy: always
+```
+
+保留该服务其余配置，执行 `docker compose config --quiet` 检查后，再运行上述 `pull` 和 `up -d`。切换只需做一次。
 
 ## 也可只下载一个文件
 
@@ -30,7 +58,9 @@ docker compose ps -a
 
 首次启动会下载镜像，生成独立随机秘密，初始化 PostgreSQL，并执行 Alembic。init 服务以 Exited (0) 结束是正常情况；等待 db、app、web 健康后打开浏览器。后续升级仍需主动下载并核对版本，服务器不会自动更新。
 
-两种方式都直接使用写在配置中的 GitHub 镜像，不会在服务器构建。下载产物指向该次成功构建，仓库根目录指向最近明确选定的已发布版本。工作流不发布滚动 `latest` 标签；旧标签可能仍存在，请勿用于新部署。
+两种方式都直接使用 GitHub 镜像，不会在服务器构建。下载包固定在该次构建的 SHA，适合需要明确版本的部署；对固定包执行 `pull` 不会升级到其他提交。仓库根目录跟随 `stable`。工作流不发布 `latest` 标签；旧标签可能仍存在，请勿用于新部署。
+
+多个镜像仓库的标签不能原子切换：发布期间拉取可能短暂得到不同版本，任务中断或回滚失败也需修复。建议在整个发布工作流成功后更新；若需要严格控制版本，使用同次构建的固定版本包，并保存镜像摘要。稳定版首发失败时不能回滚到不存在的旧标签，必须等修复成功后使用。
 
 ## 首次网页初始化
 

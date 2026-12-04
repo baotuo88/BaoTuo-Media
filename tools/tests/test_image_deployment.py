@@ -49,6 +49,11 @@ class ImageDeploymentTests(unittest.TestCase):
         self.assertIn("github.ref == 'refs/heads/main'", publish['if'])
         self.assertEqual(publish['permissions'], {'contents': 'read', 'packages': 'write'})
         self.assertEqual(workflow['jobs']['deployment-bundle']['needs'], 'publish')
+        promotion = workflow['jobs']['promote-stable']
+        self.assertEqual(set(promotion['needs']), {'publish', 'deployment-bundle'})
+        self.assertEqual(promotion['if'], "github.ref == 'refs/heads/main'")
+        self.assertFalse(promotion['concurrency']['cancel-in-progress'])
+        self.assertEqual(promotion['permissions'], {'contents': 'read', 'packages': 'write'})
 
     def test_every_published_target_exists_and_uses_same_revision(self):
         job = read_yaml('.github/workflows/phase0.yml')['jobs']['publish']
@@ -93,9 +98,11 @@ class ImageDeploymentTests(unittest.TestCase):
         versions=set()
         for name in ('init','app','web','maintenance'):
             image=services[name]['image']
-            self.assertRegex(image,r'^ghcr\.io/baotuo88/baotuo-media-(app|web|maintenance):sha-[0-9a-f]{40}$')
+            self.assertRegex(image,r'^ghcr\.io/baotuo88/baotuo-media-(app|web|maintenance):stable$')
             versions.add(image.rsplit(':',1)[1])
         self.assertEqual(len(versions),1)
+        # ops is normally excluded from `compose pull`; refresh when it is invoked.
+        self.assertEqual(services['maintenance']['pull_policy'], 'always')
         self.assertNotIn('IMAGE_TAG',(ROOT/'docker-compose.yml').read_text('utf-8'))
         for service in services.values():
             self.assertNotIn('env_file',service)
@@ -115,6 +122,7 @@ class ImageDeploymentTests(unittest.TestCase):
             self.assertEqual(set(p.name for p in dest.iterdir()),{'docker-compose.yml'})
             for name in ('init','app','web','maintenance'):
                 self.assertTrue(compose['services'][name]['image'].endswith(':sha-'+'a'*40))
+            self.assertEqual(compose['services']['maintenance']['pull_policy'], 'missing')
             self.assertNotIn('IMAGE_TAG',(dest/'docker-compose.yml').read_text('utf-8'))
         job=read_yaml('.github/workflows/phase0.yml')['jobs']['deployment-bundle']
         upload=next(step for step in job['steps'] if step.get('with',{}).get('name','').startswith('baotuo-quickstart-'))
