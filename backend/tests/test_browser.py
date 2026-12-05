@@ -22,6 +22,81 @@ from app.services.auth import create_admin
 from conftest import BACKEND
 
 
+async def check_live_writing(page, app, tmp_path, origin, monkeypatch):
+    """Real browser + real queue + controlled provider; lost ACK must not bill twice."""
+    import httpx
+    from playwright.async_api import expect
+    from test_providers import BASE
+    monkeypatch.setenv('APP_SECRET_KEY', secrets.token_hex(32))
+    monkeypatch.setenv('AI_ALLOWED_BASE_URLS', BASE)
+    csrf = (await (await page.request.get(origin+'/api/v1/auth/csrf')).json())['data']['token']
+    headers = {'X-CSRF-Token':csrf}
+    async def post(path, data):
+        response = await page.request.post(origin+'/api/v1/'+path, headers=headers, data=data)
+        assert response.ok, await response.text()
+        return (await response.json())['data']
+    provider = await post('providers', {'name':'Browser controlled provider','base_url':BASE,'api_key':'browser-test-key'})
+    model = await post('providers/'+provider['id']+'/models', {'name':'browser-writer','model_type':'text','is_default':True})
+    doc = await post('writing/documents', {'title':'阳台种植实用指南'})
+    calls = []
+    outline = '## 一、选择容器\n\n## 二、日常养护'
+    article = '## 开始你的阳台种植\n\n选择有排水孔的容器，根据实际光照安排养护。'
+    async def upstream(req):
+        body = json.loads(req.content)
+        calls.append(body)
+        await asyncio.sleep(.5)
+        return httpx.Response(200,json={'choices':[{'message':{'content':outline if len(calls)==1 else article}}],
+                                       'usage':{'prompt_tokens':21,'completion_tokens':15}})
+    app.state.ai.transport = httpx.MockTransport(upstream)
+    await page.set_viewport_size({'width':1280,'height':900})
+    await page.goto(origin+'/admin/writing/editor?id='+doc['id'])
+    await page.get_by_text('AI 编辑与创作',exact=False).click()
+    await page.get_by_label('生成方式').select_option('provider')
+    await page.get_by_label('文本模型').select_option(model['id'])
+    # Server accepts the job, but the browser loses the response.
+    async def lose_ack(route):
+        response = await route.fetch()
+        assert response.status==202
+        await route.abort()
+    await page.route('**/api/v1/writing/jobs',lose_ack)
+    await page.get_by_role('button',name='开始真实生成').click()
+    retry = page.get_by_role('button',name='查询或重试原请求')
+    await expect(retry).to_be_enabled()
+    await page.unroute('**/api/v1/writing/jobs',lose_ack)
+    await retry.click()
+    result = page.get_by_role('region',name='生成结果')
+    await expect(result.locator('pre')).to_have_text(outline)
+    assert len(calls)==1
+    await page.reload()
+    await page.get_by_text('AI 编辑与创作',exact=False).click()
+    await expect(result.locator('pre')).to_have_text(outline)
+    await page.get_by_role('button',name='以此大纲准备正文').click()
+    await expect(page.get_by_label('创作任务')).to_have_value('long')
+    await page.get_by_role('button',name='开始真实生成').click()
+    await expect(result.locator('pre')).to_have_text(article)
+    assert len(calls)==2 and outline in calls[1]['messages'][0]['content']
+    body = page.get_by_label('Markdown 正文')
+    await expect(body).to_have_value('')
+    await page.get_by_role('button',name='采纳建议').click()
+    await expect(body).to_have_value(article)
+    await expect(page.get_by_text('v2',exact=True)).to_be_visible()
+    edited = article+'\n\n人工补充：每周观察植株状态。'
+    await body.fill(edited)
+    await expect(page.get_by_text('v3',exact=True)).to_be_visible()
+    async with page.expect_download() as download:
+        await page.get_by_role('button',name='导出 Markdown').click()
+    exported = tmp_path/'live-writing.md'
+    await (await download.value).save_as(exported)
+    assert exported.read_text('utf-8')=='# '+doc['title']+'\n\n'+edited
+    await page.reload()
+    await expect(body).to_have_value(edited)
+    await page.get_by_text('AI 编辑与创作',exact=False).click()
+    await page.screenshot(path=str(tmp_path/'live-writing-desktop.png'),full_page=True)
+    await page.set_viewport_size({'width':390,'height':844})
+    assert await page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+    await page.screenshot(path=str(tmp_path/'live-writing-mobile.png'),full_page=True)
+
+
 async def check_platform_recovery(page, tmp_path):
     """A failed save must survive refresh and edits until explicitly resolved."""
     from playwright.async_api import expect
@@ -362,6 +437,7 @@ async def test_auth_ui(migrated_url,tmp_path,monkeypatch,managed):
                         await page.get_by_label('筛选模型类型').select_option('image')
                         await expect(page.get_by_text('没有符合条件的模型。')).to_be_visible()
                         assert await page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+                        await check_live_writing(page, app, tmp_path, origin, monkeypatch)
                         await page.get_by_role('link', name='管理首页').click()
                         await page.get_by_role('button', name='退出登录').click()
                     else:

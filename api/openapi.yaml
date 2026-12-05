@@ -6249,6 +6249,19 @@ components:
           - seo
           - check
           title: Task
+        mode:
+          type: string
+          enum:
+          - mock
+          - provider
+          title: Mode
+          default: mock
+        request_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Request Id
         template_key:
           anyOf:
           - type: string
@@ -6638,7 +6651,9 @@ components:
           title: Status
         mode:
           type: string
-          const: mock
+          enum:
+          - mock
+          - provider
           title: Mode
         created_at:
           type: string
@@ -6668,6 +6683,21 @@ components:
           - type: string
           - type: 'null'
           title: Result
+        input_tokens:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Input Tokens
+        output_tokens:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Output Tokens
+        latency_ms:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Latency Ms
       additionalProperties: false
       type: object
       required:

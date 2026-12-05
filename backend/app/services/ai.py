@@ -25,20 +25,38 @@ class AIService:
     async def mock_image(self,size,seed):
         return await asyncio.to_thread(render_sample,size,seed)
 
-    async def writing_route(self, db, model_id=None, provider_id=None):
+    async def writing_route(self, db, model_id=None, provider_id=None, mode='mock'):
         try:
             model, provider = await self._resolve(db, 'text', model_id)
         except AIError:
-            if model_id or provider_id:
+            if mode == 'provider' or model_id or provider_id:
                 raise
             return {'provider_id': None, 'model_id': None, 'model': 'local-fixture', 'provider': '本地 Mock'}
         if provider_id and provider.id != provider_id:
             raise AIError('model_mismatch', '所选模型不属于该供应商。', 422)
         return {'provider_id': str(provider.id), 'model_id': str(model.id), 'model': model.name, 'provider': provider.name}
 
-    async def writing(self, route, task, prompt, brief, source):
-        # Phase 4 explicitly has no live dispatch path. Catalog routes are simulated, not billed.
-        return await self.writer.generate(task, prompt, brief, source, route['model'])
+    async def writing_snapshot(self, db, route):
+        model, provider = await self._resolve(db, 'text', UUID(route['model_id']))
+        self.connection(provider)  # Validate credentials and allowlist before enqueueing.
+        return {'base_url': provider.base_url, 'protocol': provider.protocol,
+                'parameters': model.parameters, 'timeout': provider.config_json.get('timeout', 30)}
+
+    async def writing(self, route, task, prompt, brief, source, mode='mock', snapshot=None):
+        if mode == 'mock':
+            return await self.writer.generate(task, prompt, brief, source, route['model'])
+        # Resolve the explicit queued selection; never follow a newly changed default.
+        model, provider = await self.resolve('text', UUID(route['model_id']))
+        current = {'base_url': provider.base_url, 'protocol': provider.protocol,
+                   'parameters': model.parameters, 'timeout': provider.config_json.get('timeout', 30)}
+        if str(provider.id) != route['provider_id'] or model.name != route['model'] or current != snapshot:
+            raise AIError('configuration_changed', '模型或连接配置已变化，请重新检查后创建任务。', 409)
+        if task in ('ideas', 'titles'):
+            prompt += ('\n\n输出格式：仅返回 JSON 数组，不要代码围栏或说明。每项包含 title 和 summary 字符串；'
+                       f'共 1 至 {brief["count"]} 项，title 不超过 300 字，summary 不超过 10000 字。')
+        # The writing worker owns the single audit row, including validation and cancellation.
+        async with self.call(provider, model.name, 'writing.' + task, Output(), record=False) as adapter:
+            return await adapter.text(model.name, prompt, model.parameters)
 
     async def resolve(self, kind: str, model_id: UUID | None):
         async with self.sessions() as db:
@@ -57,25 +75,30 @@ class AIService:
         model, _ = await self.resolve(kind, model_id)
         return ModelView.model_validate(model)
 
+    @staticmethod
+    def connection(provider):
+        if not provider.is_enabled:
+            raise AIError('provider_disabled', '供应商已停用。', 409)
+        factory = REGISTRY.get(provider.protocol)
+        if not factory:
+            raise AIError('unknown_protocol', '请先选择支持的协议。', 409)
+        key = unseal(provider.id, provider.api_key_ciphertext)
+        base = clean_base(provider.base_url or '')
+        allowed = {x.strip().rstrip('/') for x in os.getenv('AI_ALLOWED_BASE_URLS', '').split(',')}
+        if base not in allowed:
+            raise AIError('endpoint_not_allowed', '该 Base URL 未列入服务端出站白名单。', 403)
+        timeout = int(provider.config_json.get('timeout', 30))
+        retries = int(provider.config_json.get('retries', 1))
+        if not 1 <= timeout <= 180 or not 0 <= retries <= 2:
+            raise AIError('invalid_config', '请重新保存连接配置。', 409)
+        return factory, key, base, timeout, retries
+
     @asynccontextmanager
-    async def call(self, provider, model, task, totals):
+    async def call(self, provider, model, task, totals, record=True):
         start = monotonic()
         error = 'interrupted'
         try:
-            if not provider.is_enabled:
-                raise AIError('provider_disabled', '供应商已停用。', 409)
-            factory = REGISTRY.get(provider.protocol)
-            if not factory:
-                raise AIError('unknown_protocol', '请先选择支持的协议。', 409)
-            key = unseal(provider.id, provider.api_key_ciphertext)
-            base = clean_base(provider.base_url or '')
-            allowed = {x.strip().rstrip('/') for x in os.getenv('AI_ALLOWED_BASE_URLS', '').split(',')}
-            if base not in allowed:
-                raise AIError('endpoint_not_allowed', '该 Base URL 未列入服务端出站白名单。', 403)
-            timeout = int(provider.config_json.get('timeout', 30))
-            retries = int(provider.config_json.get('retries', 1))
-            if not 1 <= timeout <= 180 or not 0 <= retries <= 2:
-                raise AIError('invalid_config', '请重新保存连接配置。', 409)
+            factory, key, base, timeout, retries = self.connection(provider)
             async with asyncio.timeout(timeout), httpx.AsyncClient(base_url=base+'/', timeout=timeout,
                     follow_redirects=False, trust_env=False, transport=self.transport,
                     headers={'Authorization': 'Bearer '+key}) as client:
@@ -94,12 +117,16 @@ class AIService:
             error = malformed().code
             raise malformed() from None
         finally:
-            async with self.sessions.begin() as db:
-                # Provider deletion may race a long call; preserve historical metrics without the FK.
-                pid = await db.scalar(select(AIProvider.id).where(AIProvider.id == provider.id).with_for_update(read=True))
-                db.add(AIRun(provider_id=pid, model=model, task_type=task, status='failed' if error else 'success',
-                             latency_ms=int((monotonic()-start)*1000), error_code=error,
-                             input_tokens=totals.input_tokens, output_tokens=totals.output_tokens))
+            if record:
+                await self.record_call(provider, model, task, totals, start, error)
+
+    async def record_call(self, provider, model, task, totals, start, error):
+        async with self.sessions.begin() as db:
+            # Provider deletion may race a long call; preserve historical metrics without the FK.
+            pid = await db.scalar(select(AIProvider.id).where(AIProvider.id == provider.id).with_for_update(read=True))
+            db.add(AIRun(provider_id=pid, model=model, task_type=task, status='failed' if error else 'success',
+                         latency_ms=int((monotonic()-start)*1000), error_code=error,
+                         input_tokens=totals.input_tokens, output_tokens=totals.output_tokens))
 
     async def probe(self, provider_id: UUID) -> Probe:
         async with self.sessions() as db:

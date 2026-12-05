@@ -51,7 +51,7 @@ docker compose up -d
 
 也可只下载成功工作流中的 `baotuo-quickstart-sha-…`，解压后用其中的 `docker-compose.yml` 启动。备份、密钥保管、恢复和后台设置详见[部署说明](docs/QUICKSTART.md)。
 
-**当前写作、图片生成和平台适配仍使用 Mock 模拟实现。** 配置供应商 Key 不会自动切换为真实生成，内容发布由用户手动完成。
+**文字创作已支持真实 AI 生成，默认仍为模拟体验。** 配置供应商、文本模型和服务端出站白名单后，在创作表单选择「真实 AI 生成」即可使用。图片生成和平台适配仍为 Mock，内容发布由用户手动完成。完整流程见[真实文字创作指南](docs/REAL_WRITING.md)。
 
 ## 产品原则
 - 一份素材，多平台适配；不把同一段文字机械复制到所有平台。
@@ -79,7 +79,7 @@ Windows 实测范围见 [Phase 9.1 验收报告](docs/PHASE9_1_VERIFICATION.md)�
 管理首页 → 多平台内容中心：选择一个已保存的文章版本和目标平台，创建独立稿。编辑、裁切、送审、下载和发布登记均在本地进行；不需要真实 API Key。数据关系、内部平台规则、接口与实测边界见 [Phase 6 验收记录](docs/PHASE6_VERIFICATION.md)。
 
 ### 供应商管理与管理员初始化
-管理员可由首页进入 `/admin/providers` 管理连接、凭据、文本/图片模型与默认模型。供应商调用默认关闭出站访问；真实供应商配置说明见 `docs/PROVIDER_GUIDE.md`。Phase 4–6 的开发流程仅用本地 Mock，不要求开启出站访问。供应商管理验收边界见 `docs/PHASE3_VERIFICATION.md`。
+管理员可由首页进入 `/admin/providers` 管理连接、凭据、文本/图片模型与默认模型。供应商调用默认关闭出站访问；真实供应商配置说明见 `docs/PROVIDER_GUIDE.md`。默认模拟模式不要求开启出站访问；真实文字生成需按[真实文字创作指南](docs/REAL_WRITING.md)配置白名单并主动选择真实模式。供应商管理验收边界见 `docs/PHASE3_VERIFICATION.md`。
 已实现单管理员登录、退出、会话检查和登录页面，没有默认管理员或公开注册。推荐镜像部署通过安装码在网页创建管理员，步骤见上方「首次登录」。以下命令仅用于本机源码开发或原部署方式：先配置 PostgreSQL 环境变量，在 `backend/` 执行 `python -m alembic upgrade head`，再在交互终端执行 `python -m app.cli create-admin`，随后启动后端。健康检查公开，Swagger 位于 `/api/docs`。原认证设计见 `docs/PHASE2_VERIFICATION.md`。
 
 - 前端：Node 22.12+（22.x），在 `frontend/` 运行 `npm ci`、`npm run build`；`npm run dev` 后打开 `http://localhost:8096/login`。前端同源转发 `/api` 至后端；`PUBLIC_BASE_URL` 必须与浏览器地址完全一致。
@@ -94,7 +94,7 @@ flowchart LR
   Browser[管理员浏览器] --> Web[React / Vite 或 Nginx]
   Web --> API[FastAPI 与 Session 鉴权]
   API --> DB[(PostgreSQL 16)]
-  API --> Worker[本地 Mock 任务]
+  API --> Worker[文字 AI 与模拟任务]
   Worker --> DB
   Worker --> Media[(本地素材卷)]
   DB --> Backup[配对备份 CLI]
@@ -131,7 +131,7 @@ $env:PUBLIC_BASE_URL = 'http://localhost:8096'
 
 ## 目录
 - Phase 5：管理首页 → 图片与素材中心（`/admin/images`）。图片由本地 Mock 产生；先预览并采纳，再到文章编辑器关联。运行与安全边界见[Phase 5 验收记录](docs/PHASE5_VERIFICATION.md)。
-- Phase 4：登录管理首页 → 创作工作台（`/admin/writing`）。按[Phase 4 交付与验收](docs/PHASE4_VERIFICATION.md)操作。创作任务只使用本地 Mock，**不需要配置真实供应商 Key**；前一阶段的真实验收命令保留，但推迟到最终验收，不随创作触发。
+- 文字创作：登录管理首页 → 创作工作台（`/admin/writing`）。按[Phase 4 交付与验收](docs/PHASE4_VERIFICATION.md)操作。该报告记录原 Mock 阶段。当前文字任务可显式选择真实 AI，支持主题、大纲、正文、人工采纳、版本保存及 Markdown 导出，参见[使用指南](docs/REAL_WRITING.md)。模拟体验仍无需 Key。
 - `docs/PRD.md`：需求与验收标准
 - `docs/ARCHITECTURE.md`：架构与模块边界
 - `docs/PLATFORM_MATRIX.md`：平台适配矩阵与人工发布策略

@@ -1,7 +1,7 @@
 import {memo,useDeferredValue,useEffect,useRef,useState} from 'react';
 import Markdown from 'react-markdown';
 import gfm from 'remark-gfm';
-import {Eye,Save,Undo2} from 'lucide-react';
+import {Download,Eye,Save,Undo2} from 'lucide-react';
 import {api,msg,Pages,useRows,State,type Draft} from './shared';
 import Generator from './Generator';
 import Picker from '../images/Picker';
@@ -22,7 +22,9 @@ export default function Editor({id}:{id:string}){
     if(latest===d){current.current=data;show(data);localStorage.removeItem(hk);setDirty(false);say('已保存');}else{const next={...latest!,current_version:data.current_version};current.current=next;show(next);backup(next);timer.current=setTimeout(()=>void persist(),1100);}fail('');versions.refresh();
     }catch(e){fail(msg(e));say('未同步，请重试或刷新后恢复本地稿');backup(current.current!);}finally{busy.current=false;}}
   function capture(){if(!area.current||!doc)return;const {selectionStart:a,selectionEnd:b}=area.current;const text=doc.body_markdown.slice(a,b);slice.current=[a,b,text];select(text);}
+  function exportMarkdown(){const d=current.current;if(!d)return;const url=URL.createObjectURL(new Blob(['# '+d.title+'\n\n'+d.body_markdown],{type:'text/markdown;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download=(d.title.replace(/[<>:"/\\|?*\u0000-\u001f]/g,'_').slice(0,80)||'文章')+'.md';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
   function apply(value:string,task:string){const d=current.current!;if(task==='summary'){if(!d.summary||confirm('替换当前摘要？'))edit({summary:value});return;}
+    if(['long','short','outline'].includes(task)){if(d.body_markdown&&!confirm('用生成结果替换当前正文？已保存的内容可在历史版本中查看。'))return;edit({body_markdown:value});return;}
     const [a,b,text]=submitted.current;if(text&&['rewrite','expand','shorten','polish','correct','tone'].includes(task)){if(d.body_markdown.slice(a,b)!==text){fail('选区已更改，请重新选择并生成。');return;}if(!confirm('以建议替换所选文字？'))return;edit({body_markdown:d.body_markdown.slice(0,a)+value+d.body_markdown.slice(b)});select('');slice.current=[0,0,''];}
     else edit({body_markdown:[d.body_markdown,value].filter(Boolean).join('\n\n')});}
   if(!doc)return <p role={err?'alert':'status'}>{err||note}</p>;
@@ -31,6 +33,7 @@ export default function Editor({id}:{id:string}){
   <fieldset disabled={!!local||mediaBusy}><label>文章标题<input value={doc.title} maxLength={300} onChange={e=>edit({title:e.target.value})}/></label>{preview?<Preview text={deferred}/>:<label>Markdown 正文<textarea ref={area} rows={18} maxLength={200000} value={doc.body_markdown} onChange={e=>edit({body_markdown:e.target.value})} onSelect={capture}/></label>}
   <label>摘要<textarea value={doc.summary||''} onChange={e=>edit({summary:e.target.value})}/></label><div className="fields"><label>标签（逗号分隔）<input defaultValue={doc.tags.join(', ')} key={doc.id+':'+doc.tags.join(',')} onBlur={e=>{const tags=e.target.value.split(/[,，]/).map(x=>x.trim()).filter(Boolean);if(tags.join()!==doc.tags.join())edit({tags});}}/></label><label>草稿状态<select value={doc.status} onChange={e=>edit({status:e.target.value})}><option value="draft">草稿</option><option value="review">待审核</option><option value="archived">归档</option></select></label></div></fieldset>
   <Picker doc={doc} disabled={dirty||!!local||mediaBusy} caret={()=>area.current?.selectionStart} onBusy={setMediaBusy} onSaved={d=>{current.current=d;show(d);versions.refresh();say('配图已保存');}}/>
-  {!local&&!mediaBusy&&<details><summary>AI 编辑与创作{selected?' · 已选中文字':''}</summary><Generator modes={['long','short','plan','outline','continue','section','rewrite','expand','shorten','polish','correct','tone','summary','lead','seo','check']} source={selected||doc.body_markdown} theme={doc.title} docId={id} onBegin={()=>{submitted.current=[...slice.current];}} onApply={apply}/></details>}
+  <div className="actions"><button onClick={exportMarkdown} disabled={!!local}><Download size={16}/> 导出 Markdown</button><small>导出当前编辑内容；素材图片仍引用工作站地址。</small></div>
+  {!local&&!mediaBusy&&<details><summary>AI 编辑与创作{selected?' · 已选中文字':''}</summary><p>先生成大纲，再选择「以此大纲准备正文」，生成后采纳、修改并导出。</p><Generator modes={['outline','long','short','plan','continue','section','rewrite','expand','shorten','polish','correct','tone','summary','lead','seo','check']} source={selected||doc.body_markdown} theme={doc.title} docId={id} onBegin={()=>{submitted.current=[...slice.current];}} onApply={apply}/></details>}
   <h2>历史版本</h2><State {...versions} empty={!versions.rows.length}/>{versions.rows.map(v=><button key={v.version_no} onClick={()=>api<NonNullable<typeof historical>>(`documents/${id}/versions/${v.version_no}`).then(r=>history(r.data)).catch(e=>fail(msg(e)))}>v{v.version_no} · {v.change_note}</button>)}<Pages page={page} set={paginate} more={versions.more}/>{historical&&<section><h3>{historical.title} · v{historical.version_no}</h3><pre>{historical.body_markdown}</pre><button disabled={dirty||!!local} onClick={async()=>{if(!confirm('从此版本恢复草稿？'))return;try{const r=await api<Draft>(`documents/${id}/versions/${historical.version_no}/restore`,'POST',{base_version:doc.current_version});current.current=r.data;show(r.data);versions.refresh();say('已恢复');history(null);}catch(e){fail(msg(e));}}}><Undo2 size={16}/> 恢复此版本</button></section>}</>;
 }

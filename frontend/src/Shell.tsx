@@ -23,7 +23,7 @@ export default function Shell({children,username,busy,onSignOut,message}:{childr
       <nav className="primary-nav" aria-label="工作站导航">
         {navigation.map(([href,label,Icon],index)=><div key={href}>{(index===0||index===5)&&<p className="nav-group">{index===0?'工作空间':'偏好与配置'}</p>}<a href={href} aria-current={active?.[0]===href?'page':undefined}><Icon size={18}/><span>{label}</span></a></div>)}
       </nav>
-      <div className="sidebar-bottom"><div className="workspace-note"><span className="live-dot"/> 本地 Mock 工作流<p>从灵感开始，由你完成发布。</p><a href="/admin/writing/templates">探索提示词 <ArrowUpRight size={14}/></a></div>
+      <div className="sidebar-bottom"><div className="workspace-note"><span className="live-dot"/> 个人创作工作流<p>从灵感开始，由你完成发布。</p><a href="/admin/writing/templates">探索提示词 <ArrowUpRight size={14}/></a></div>
       <div className="account"><span className="avatar" aria-hidden="true">{username.slice(0,1).toUpperCase()}</span><div><strong>{username}</strong><small>工作站管理员</small></div><button className="icon-button" title="退出登录" aria-label="退出登录" disabled={busy} onClick={onSignOut}><LogOut size={17}/></button></div></div>
     </aside>
     <div className="app-body"><header className="app-topbar"><div className="breadcrumbs"><span>工作空间</span><ChevronRight size={14}/><strong>{active?.[1]||'内容工作台'}</strong></div><span className="topbar-label"><span className="live-dot"/>个人工作站</span></header>

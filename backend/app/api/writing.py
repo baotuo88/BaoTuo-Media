@@ -1,3 +1,5 @@
+import hashlib
+import json
 from typing import Annotated, Literal
 from uuid import UUID
 
@@ -145,23 +147,40 @@ async def remove_template(key: str, db: Session):
 
 def job_info(row, detail=False):
     p = row.payload
-    return {**fields(row,('id','status','error_message','created_at')), 'mode':'mock',
+    return {**fields(row,('id','status','error_message','created_at')), 'mode':p.get('mode','mock'),
             **{k:p.get(k) for k in ('task','key','version','route','document_id')},
+            **{k:p.get(k) for k in ('input_tokens','output_tokens','latency_ms')},
             **({'result':p.get('result')} if detail else {})}
 
 
 @router.post('/jobs', status_code=202, response_model=Result[JobView])
 async def submit(body: Generate, db: Session, request: Request):
+    fingerprint = hashlib.sha256(json.dumps(body.model_dump(mode='json', exclude={'request_id'}),
+                                            sort_keys=True, ensure_ascii=False).encode()).hexdigest()
+    token = 'writing:' + str(body.request_id) if body.request_id else None
+    if token:
+        # Short transaction, no network calls. Shared by every API process.
+        await db.execute(select(func.pg_advisory_xact_lock(40004003)))
+        existing = await db.scalar(select(BackgroundJob).where(BackgroundJob.idempotency_key == token))
+        if existing:
+            if existing.payload.get('request_hash') != fingerprint:
+                raise AIError('request_conflict', '该请求编号已经用于其他内容，请创建新请求。', 409)
+            await db.commit()
+            request.app.state.writing.kick()
+            return {'data':job_info(existing, True)}
     key = body.template_key or 'writing.'+body.task
     tpl = await db.scalar(latest(key))
     if not tpl or not tpl.is_active or tpl.category!=body.task:
         raise AIError('template_unavailable','没有启用的匹配任务模板。',409)
     if body.document_id:
         await required(db,Document,body.document_id)
-    route = await request.app.state.ai.writing_route(db,body.model_id,body.provider_id)
+    ai = request.app.state.ai
+    route = await ai.writing_route(db,body.model_id,body.provider_id,body.mode)
+    execution = await ai.writing_snapshot(db,route) if body.mode == 'provider' else None
     payload = {'key':key, 'version':tpl.version, 'prompt':render_request(tpl,body), 'route':route,
-               **body.model_dump(mode='json',include={'task','source','brief','document_id'})}
-    row = BackgroundJob(job_type='writing',payload=payload,max_attempts=1)
+               'execution':execution, 'request_hash':fingerprint,
+               **body.model_dump(mode='json',include={'task','source','brief','document_id','mode'})}
+    row = BackgroundJob(job_type='writing',payload=payload,max_attempts=1,idempotency_key=token)
     db.add(row)
     await db.commit()
     request.app.state.writing.kick()
@@ -208,5 +227,6 @@ async def runs(db: Session, page: Page=1):
             .order_by(AIRun.created_at.desc(),AIRun.id).offset((page-1)*20).limit(21))).all()
     return {'data':[{**fields(r,('id','provider_id','model','task_type','status','input_tokens','output_tokens',
                  'error_code','latency_ms','prompt_template_key','prompt_version','created_at')),
-                  'mode':'mock' if j and j.job_type in ('writing','image.mock','platform.mock') else 'provider',
+                  'mode':j.payload.get('mode','mock') if j and j.job_type=='writing' else
+                         ('mock' if j and j.job_type in ('image.mock','platform.mock') else 'provider'),
                  'selected_route':j.payload.get('route') if j and j.job_type=='writing' else None} for r,j in rows[:20]], 'more':len(rows)>20}

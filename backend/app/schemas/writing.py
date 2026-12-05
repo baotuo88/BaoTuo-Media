@@ -27,6 +27,8 @@ class Brief(DTO):
 
 class Generate(DTO):
     task: Task
+    mode: Literal['mock', 'provider'] = 'mock'
+    request_id: UUID | None = None
     template_key: Key | None = None
     brief: Brief = Field(default_factory=Brief)
     source: str = Field('', max_length=200000)
@@ -37,6 +39,8 @@ class Generate(DTO):
 
     @model_validator(mode='after')
     def inputs(self):
+        if self.mode == 'provider' and self.request_id is None:
+            raise ValueError('真实生成需要请求编号，重试时请沿用同一编号')
         if not self.brief.theme.strip() and not self.source.strip():
             raise ValueError('需要主题或素材')
         if self.provider_id and not self.model_id:
@@ -156,7 +160,7 @@ class JobView(DTO):
     id: UUID
     task: Task
     status: str
-    mode: Literal['mock']
+    mode: Literal['mock', 'provider']
     created_at: datetime
     error_message: str | None
     key: str
@@ -164,6 +168,9 @@ class JobView(DTO):
     route: RouteView
     document_id: UUID | None
     result: str | None = None
+    input_tokens: int | None = None
+    output_tokens: int | None = None
+    latency_ms: int | None = None
 
 
 class RunView(DTO):

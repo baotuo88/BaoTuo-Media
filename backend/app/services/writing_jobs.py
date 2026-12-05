@@ -6,7 +6,7 @@ from uuid import UUID
 
 from sqlalchemy import func, select
 
-from app.models import AIRun, BackgroundJob, Idea
+from app.models import AIProvider, AIRun, BackgroundJob, Document, Idea
 from app.services.provider_keys import AIError
 
 GENERATION_TIMEOUT = 60
@@ -20,7 +20,7 @@ class WritingWorker:
     """On-demand single-consumer queue; database claims are shared between instances."""
     kind = 'writing'
     lock = 40004001
-    lease = 75
+    lease = 210
     def __init__(self, ai):
         self.ai = ai
         self.loop = None
@@ -81,22 +81,30 @@ class WritingWorker:
         p = row.payload
         route = p['route']
         if status=='success' and p['task'] in ('ideas','titles'):
-            items = json.loads(result.value)
+            raw = result.value.strip()
+            if raw.startswith('```json') and raw.endswith('```'):
+                raw = raw[7:-3].strip()
+            items = json.loads(raw)
             if not isinstance(items,list) or not 1 <= len(items) <= p['brief']['count'] or not all(
                 isinstance(x,dict) and isinstance(x.get('title'),str) and 1 <= len(x['title'].strip()) <= 300
-                and isinstance(x.get('summary',''),str) for x in items):
+                and isinstance(x.get('summary',''),str) and len(x.get('summary','')) <= 10000 for x in items):
                 raise ValueError('invalid candidates')
             brief = p['brief']
             db.add_all([Idea(kind='idea' if p['task']=='ideas' else 'title', title=x['title'], summary=x.get('summary'),
                          audience=brief['audience'], content_pillar=brief['direction'], keywords=brief['keywords'],
-                         source_notes='Mock · '+str(row.id)) for x in items])
+                         source_notes=('真实生成' if p.get('mode')=='provider' else 'Mock')+' · '+str(row.id)) for x in items])
         row.status, row.error_message, row.updated_at = status, error, now()
-        row.payload = {k:v for k,v in p.items() if k not in ('prompt','source','brief')}
-        if result is not None:
+        row.payload = {k:v for k,v in p.items() if k not in ('prompt','source','brief','execution')}
+        row.payload = {**row.payload, 'input_tokens':result.input_tokens if result else None,
+                       'output_tokens':result.output_tokens if result else None, 'latency_ms':elapsed}
+        if result is not None and status=='success':
             row.payload = {**row.payload, 'result':result.value}
-        # provider_id is deliberately NULL: catalog selection is simulated; Mock actually executed.
-        db.add(AIRun(id=row.id, document_id=UUID(p['document_id']) if p.get('document_id') else None,
-                     task_type='mock.'+p['task'], model=route['model'], prompt_template_key=p['key'], prompt_version=p['version'],
+        provider_id = None
+        if p.get('mode')=='provider' and route.get('provider_id'):
+            provider_id = await db.scalar(select(AIProvider.id).where(AIProvider.id==UUID(route['provider_id'])).with_for_update(read=True))
+        doc_id = await db.scalar(select(Document.id).where(Document.id==UUID(p['document_id'])).with_for_update(read=True)) if p.get('document_id') else None
+        db.add(AIRun(id=row.id, provider_id=provider_id, document_id=doc_id,
+                     task_type=('writing.' if p.get('mode')=='provider' else 'mock.')+p['task'], model=route['model'], prompt_template_key=p['key'], prompt_version=p['version'],
                      status=status, error_code=error, latency_ms=elapsed, input_tokens=result.input_tokens if result else None,
                      output_tokens=result.output_tokens if result else None))
 
@@ -105,8 +113,9 @@ class WritingWorker:
         start = monotonic()
         result, error, status = None, None, 'success'
         try:
-            async with asyncio.timeout(GENERATION_TIMEOUT):
-                result = await self.ai.writing(p['route'], p['task'], p['prompt'], p['brief'], p['source'])
+            async with asyncio.timeout(190 if p.get('mode')=='provider' else GENERATION_TIMEOUT):
+                result = await self.ai.writing(p['route'], p['task'], p['prompt'], p['brief'], p['source'],
+                                               mode=p.get('mode','mock'), snapshot=p.get('execution'))
                 if not result.value.strip() or len(result.value)>200000:
                     raise ValueError('invalid output')
         except asyncio.CancelledError:
@@ -121,6 +130,6 @@ class WritingWorker:
                 return
             elapsed = int((monotonic()-start)*1000)
             try:
-                await self.finish(db,locked,status,error,result if status=='success' else None,elapsed)
+                await self.finish(db,locked,status,error,result,elapsed)
             except (TypeError, ValueError, KeyError):
-                await self.finish(db,locked,'failed','invalid_output',elapsed=elapsed)
+                await self.finish(db,locked,'failed','invalid_output',result=result,elapsed=elapsed)
