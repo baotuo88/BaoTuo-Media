@@ -21,7 +21,7 @@ const tabs=['编辑','图片','预览与检查','修订与差异','导出与发�
 
 export default function Editor({id}:{id:string}){
  const path='drafts/'+id,[d,D]=useState<Detail>(),[f,F]=useState<Form>(),[dirty,dirtySet]=useState(false),[busy,B]=useState(false),[info,I]=useState(''),[error,E]=useState(''),[tab,T]=useState(tabs[0]);
- const [length,L]=useState('normal'),[tone,O]=useState('自然'),[j,J]=useState<Job>(),[preview,P]=useState<Preview>(),[rule,R]=useState('');
+ const [j,J]=useState<Job>(),[preview,P]=useState<Preview>(),[rule,R]=useState('');
  const [recovery,setRecovery]=useState<Recovery|null>(null);
  const [pics,S]=useState<Pic[]>([]),[asset,A]=useState(''),[ap,AP]=useState(1),[hp,HP]=useState(1),[rp,RP]=useState(1),[jobPage,jobPaging]=useState(1);
  const [cropIndex,CI]=useState(0),[cw,CW]=useState(640),[ch,CH]=useState(360);
@@ -67,7 +67,7 @@ export default function Editor({id}:{id:string}){
  const act=(suffix:string,method='POST',data:unknown=base)=>run(async()=>{install(await call<Detail>(path+suffix,method,data));I('已更新平台稿')});
  const updatePic=(idx:number,patch:Partial<Pic>)=>S(pics.map((x,i)=>idx===i?{...x,...patch}:x));
  function move(idx:number,by:number){const next=[...pics];[next[idx],next[idx+by]]=[next[idx+by],next[idx]];S(next)}
- return <><small>{preview?.profile.display_name||d.platform} · 独立平台稿 · 源 v{d.source_version??'?'} / 稿 v{d.adaptation_version}</small><h1>{d.title||'无标题平台稿'}</h1><p>{labels[d.status]}　{d.platform_options.mock?'Mock 适配':'源文快照'}　{d.platform_options.adapted_at&&new Date(d.platform_options.adapted_at).toLocaleString()}</p>
+ return <><small>{preview?.profile.display_name||d.platform} · 独立平台稿 · 源 v{d.source_version??'?'} / 稿 v{d.adaptation_version}</small><h1>{d.title||'无标题平台稿'}</h1><p>{labels[d.status]}　{d.platform_options.mock?'历史模拟适配（待核查）':'源文快照'}　{d.platform_options.adapted_at&&new Date(d.platform_options.adapted_at).toLocaleString()}</p>
  {recovery&&<section className="recovery" aria-label="未同步的平台稿"><h2>发现未同步的平台稿</h2>
   <p>请先恢复或丢弃本地副本，再继续编辑。下载副本后仍会保留恢复选择。</p>
   {recovery.draft?<><p>本地副本 v{recovery.draft.version} · 服务器 v{d.adaptation_version}</p>
@@ -80,7 +80,7 @@ export default function Editor({id}:{id:string}){
  <p role="status">{info}</p>{error&&<p role="alert">{error}</p>}
  <fieldset disabled={!!recovery}>
  <nav aria-label="平台稿面板">{tabs.map(t=><button key={t} disabled={t===tab||busy} onClick={()=>T(t)}>{t}</button>)}</nav>
- {tab===tabs[0]&&<><fieldset disabled={locked||!!d.source_snapshot.legacy}><div className="fields"><label>适配篇幅<select value={length} onChange={e=>L(e.target.value)}><option value="normal">标准</option><option value="short">缩写</option><option value="expanded">扩写</option></select></label><label>语气<input value={tone} maxLength={80} onChange={e=>O(e.target.value)}/></label></div><button onClick={()=>run(async()=>{const job=await call<Job>(path+'/adapt','POST',{...base,length,tone,request_id:crypto.randomUUID()});J(job);D({...d,status:'adapting'});I('已提交本地 Mock 任务')})}>提交 Mock 适配</button></fieldset>{j&&<p>Mock · {labels[j.status]} {j.error_message} {['queued','running'].includes(j.status)&&<button onClick={()=>run(async()=>{J(await call<Job>('jobs/'+j.id+'/cancel','POST'));install(await call<Detail>(path))})}>取消任务</button>}</p>}
+ {tab===tabs[0]&&<><p>AI 自动平台适配尚未开放。当前保留源文快照，请人工编辑平台稿；不会生成模拟内容。</p>{j&&<p>历史模拟任务 · {labels[j.status]} {j.error_message} {['queued','running'].includes(j.status)&&<button onClick={()=>run(async()=>{J(await call<Job>('jobs/'+j.id+'/cancel','POST'));install(await call<Detail>(path))})}>取消任务</button>}</p>}
  <fieldset disabled={busy||d.status==='adapting'||!!d.source_snapshot.legacy}><label>平台稿标题<input maxLength={500} value={f.title} onChange={e=>change('title',e.target.value)}/></label><label>平台摘要<textarea value={f.summary} maxLength={10000} onChange={e=>change('summary',e.target.value)}/></label><label>平台稿 Markdown 正文<textarea rows={16} maxLength={200000} value={f.body} onChange={e=>change('body',e.target.value)}/></label><div className="fields"><label>标签（逗号分隔）<input value={f.tags} onChange={e=>change('tags',e.target.value)}/></label><label>话题（逗号分隔）<input value={f.hashtags} onChange={e=>change('hashtags',e.target.value)}/></label></div><button disabled={!dirty} onClick={save}>保存平台稿</button>
  </fieldset>
  <details><summary>适配历史</summary><State loading={jobs.loading} empty={!jobs.rows.length} error={jobs.error}/>{jobs.rows.map(x=><p key={x.id}>{x.id} · {labels[x.status]} {x.error_message}</p>)}<Pages page={jobPage} set={jobPaging} more={jobs.more}/></details>

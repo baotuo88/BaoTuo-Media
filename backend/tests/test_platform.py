@@ -5,6 +5,8 @@ import zipfile
 from uuid import UUID, uuid4
 
 import pytest
+
+pytestmark = pytest.mark.usefixtures("legacy_simulation")
 from sqlalchemy import delete, select
 
 from app.models import Document, MediaAsset

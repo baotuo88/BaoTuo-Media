@@ -51,7 +51,9 @@ docker compose up -d
 
 也可只下载成功工作流中的 `baotuo-quickstart-sha-…`，解压后用其中的 `docker-compose.yml` 启动。备份、密钥保管、恢复和后台设置详见[部署说明](docs/QUICKSTART.md)。
 
-**文字创作已支持真实 AI 生成，默认仍为模拟体验。** 配置供应商、文本模型和服务端出站白名单后，在创作表单选择「真实 AI 生成」即可使用。图片生成和平台适配仍为 Mock，内容发布由用户手动完成。完整流程见[真实文字创作指南](docs/REAL_WRITING.md)。
+**文字创作仅使用真实 AI，模拟生成已停用。** 配置供应商、文本模型和服务端出站白名单后即可生成；未配置时不会返回假结果。AI 生图和自动平台适配尚未开放，上传素材、人工编辑、审核导出及发布登记可用。历史模拟数据保留待确认，在系统设置查看只读清单。完整流程见[真实文字创作指南](docs/REAL_WRITING.md)。
+
+后续完整实施范围、阶段依赖和验收条件见[真实功能实施计划](docs/PRODUCT_ROADMAP.md)。
 
 ## 产品原则
 - 一份素材，多平台适配；不把同一段文字机械复制到所有平台。
@@ -76,10 +78,10 @@ Windows 实测范围见 [Phase 9.1 验收报告](docs/PHASE9_1_VERIFICATION.md)�
 运维支持 PostgreSQL 与素材配对备份、隔离恢复、只读巡检和管理员诊断。见 [Ubuntu 操作手册](docs/DEPLOYMENT.md) 和 [Phase 8 验证记录](docs/PHASE8_VERIFICATION.md)；隔离演练不等于生产部署验收。
 
 管理首页 → 审核与发布管理中心。可审核具体修订、登记人工发布结果及多时间点运营指标；工作流和验收边界见 [Phase 7 记录](docs/PHASE7_VERIFICATION.md)。不需要真实 AI Key 或第三方账号。
-管理首页 → 多平台内容中心：选择一个已保存的文章版本和目标平台，创建独立稿。编辑、裁切、送审、下载和发布登记均在本地进行；不需要真实 API Key。数据关系、内部平台规则、接口与实测边界见 [Phase 6 验收记录](docs/PHASE6_VERIFICATION.md)。
+管理首页 → 多平台内容中心：选择一个已保存的文章版本和目标平台，创建独立稿。编辑、裁切、送审、下载和发布登记均在本地进行；AI 自动适配尚未开放。数据关系、内部平台规则、接口与实测边界见 [Phase 6 验收记录](docs/PHASE6_VERIFICATION.md)。
 
 ### 供应商管理与管理员初始化
-管理员可由首页进入 `/admin/providers` 管理连接、凭据、文本/图片模型与默认模型。供应商调用默认关闭出站访问；真实供应商配置说明见 `docs/PROVIDER_GUIDE.md`。默认模拟模式不要求开启出站访问；真实文字生成需按[真实文字创作指南](docs/REAL_WRITING.md)配置白名单并主动选择真实模式。供应商管理验收边界见 `docs/PHASE3_VERIFICATION.md`。
+管理员可由首页进入 `/admin/providers` 管理连接、凭据、文本/图片模型与默认模型。供应商调用默认关闭出站访问；真实供应商配置说明见 `docs/PROVIDER_GUIDE.md`。真实文字生成需按[真实文字创作指南](docs/REAL_WRITING.md)配置白名单并主动开始生成。供应商管理验收边界见 `docs/PHASE3_VERIFICATION.md`。
 已实现单管理员登录、退出、会话检查和登录页面，没有默认管理员或公开注册。推荐镜像部署通过安装码在网页创建管理员，步骤见上方「首次登录」。以下命令仅用于本机源码开发或原部署方式：先配置 PostgreSQL 环境变量，在 `backend/` 执行 `python -m alembic upgrade head`，再在交互终端执行 `python -m app.cli create-admin`，随后启动后端。健康检查公开，Swagger 位于 `/api/docs`。原认证设计见 `docs/PHASE2_VERIFICATION.md`。
 
 - 前端：Node 22.12+（22.x），在 `frontend/` 运行 `npm ci`、`npm run build`；`npm run dev` 后打开 `http://localhost:8096/login`。前端同源转发 `/api` 至后端；`PUBLIC_BASE_URL` 必须与浏览器地址完全一致。
@@ -116,7 +118,7 @@ $env:PUBLIC_BASE_URL = 'http://localhost:8096'
 .venv/Scripts/python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --no-access-log
 ```
 
-在第二个终端进入 `frontend`，依次运行 `npm ci`、`npm run dev`，访问 `http://localhost:8096`。Mock 写作、生成图片和平台适配无需真实供应商账号。备份所需的独立密钥及离线保管方式见部署手册，不要将真实值写入仓库。
+在第二个终端进入 `frontend`，依次运行 `npm ci`、`npm run dev`，访问 `http://localhost:8096`。文字创作需要真实供应商配置；AI 生图和自动平台适配尚未开放，支持上传图片及人工平台稿。备份所需的独立密钥及离线保管方式见部署手册，不要将真实值写入仓库。
 
 ## 原源码部署与已有环境
 
@@ -130,8 +132,8 @@ $env:PUBLIC_BASE_URL = 'http://localhost:8096'
 6. 需要真实生成验收时，管理员按[单次验收指南](docs/PROVIDER_ACCEPTANCE.md)在交互终端执行 `python -m app.cli accept-provider`；网页「测试连接」仍只查询目录。使用[空白记录模板](docs/PROVIDER_ACCEPTANCE_RECORD.md)登记，真实结果不得用模拟测试代替。
 
 ## 目录
-- Phase 5：管理首页 → 图片与素材中心（`/admin/images`）。图片由本地 Mock 产生；先预览并采纳，再到文章编辑器关联。运行与安全边界见[Phase 5 验收记录](docs/PHASE5_VERIFICATION.md)。
-- 文字创作：登录管理首页 → 创作工作台（`/admin/writing`）。按[Phase 4 交付与验收](docs/PHASE4_VERIFICATION.md)操作。该报告记录原 Mock 阶段。当前文字任务可显式选择真实 AI，支持主题、大纲、正文、人工采纳、版本保存及 Markdown 导出，参见[使用指南](docs/REAL_WRITING.md)。模拟体验仍无需 Key。
+- Phase 5：管理首页 → 图片与素材中心（`/admin/images`）。支持上传图片、预览并采纳，再到文章编辑器关联。历史 Mock 生图已停用。运行与安全边界见[Phase 5 验收记录](docs/PHASE5_VERIFICATION.md)。
+- 文字创作：登录管理首页 → 创作工作台（`/admin/writing`）。按[Phase 4 交付与验收](docs/PHASE4_VERIFICATION.md)操作。该报告记录原 Mock 阶段。当前文字任务仅使用真实 AI，支持主题、大纲、正文、人工采纳、版本保存及 Markdown 导出，参见[使用指南](docs/REAL_WRITING.md)。未配置模型时提示配置，不生成占位结果。
 - `docs/PRD.md`：需求与验收标准
 - `docs/ARCHITECTURE.md`：架构与模块边界
 - `docs/PLATFORM_MATRIX.md`：平台适配矩阵与人工发布策略

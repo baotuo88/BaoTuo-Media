@@ -68,7 +68,7 @@ def test_contracts():
     validate(live)
     validate(planned)
     assert live == create_app().openapi()
-    assert {p for p in live['paths'] if not p.startswith(('/api/v1/writing/','/api/v1/images/','/api/v1/platform/'))} == {'/api/v1/system/setup','/api/v1/system/preferences','/api/v1/maintenance/status','/api/v1/health', *('/api/v1/auth/' + p for p in ('login', 'logout', 'me', 'csrf')),
+    assert {p for p in live['paths'] if not p.startswith(('/api/v1/writing/','/api/v1/images/','/api/v1/platform/'))} == {'/api/v1/system/simulation-inventory','/api/v1/system/setup','/api/v1/system/preferences','/api/v1/maintenance/status','/api/v1/health', *('/api/v1/auth/' + p for p in ('login', 'logout', 'me', 'csrf')),
                                   *('/api/v1/' + p for p in ('providers', 'providers/{provider_id}', 'providers/{provider_id}/key',
                                     'providers/{provider_id}/test', 'providers/{provider_id}/models', 'models', 'models/{model_id}'))}
     for name in ('me', 'csrf', 'logout'):

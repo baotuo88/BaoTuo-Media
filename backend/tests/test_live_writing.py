@@ -83,8 +83,8 @@ async def test_explicit_mode_and_configuration_gates(studio, monkeypatch):
     p, m = await configure(c)
     calls = []
     state.ai.transport = httpx.MockTransport(lambda req: calls.append(req) or reply())
-    mock = await wait(c,await send(c,'short'))
-    assert mock['mode']=='mock' and not calls
+    mock = await c.post('writing/jobs',json={**body,'mode':'mock'})
+    assert mock.status_code==409 and mock.json()['error']['code']=='simulation_disabled' and not calls
     monkeypatch.setenv('AI_ALLOWED_BASE_URLS','')
     assert (await c.post('writing/jobs',json=body)).status_code==403
     monkeypatch.setenv('AI_ALLOWED_BASE_URLS',BASE)

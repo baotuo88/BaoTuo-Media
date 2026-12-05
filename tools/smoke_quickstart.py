@@ -1,5 +1,6 @@
 """CI-only fresh Compose smoke test. Never prints passwords or installation codes."""
 import hashlib
+import io
 import http.cookiejar
 import json
 import os
@@ -7,9 +8,10 @@ from pathlib import Path
 import secrets
 import subprocess
 import tempfile
-import time
 import urllib.error
 import urllib.request
+
+from PIL import Image
 
 from quickstart_bundle import build
 
@@ -78,16 +80,18 @@ def verify(revision):
     settings=call('system/preferences')['data'];settings['media_warn_percent']=73
     call('system/preferences',settings,'PUT')
     document=call('writing/documents',{'title':'Container persistence fixture'},expected=201)['data']
-    job=call('images/jobs',{'prompt':'CI local mock','size':'256x256'},expected=202)['data']
-    for _ in range(100):
-        job=call('images/jobs/'+job['id'])['data']
-        if job['status'] not in ('queued','running'):break
-        time.sleep(.1)
-    assert job['status']=='success'
-    asset=call('images/assets/'+job['assets'][0])['data']
+    assert call('images/jobs',{'prompt':'must reject mock','size':'256x256'},expected=409)['error']['code']=='simulation_disabled'
+    assert call('writing/jobs',{'task':'short','source':'blocked','mode':'mock'},expected=409)['error']['code']=='simulation_disabled'
+    assert not any(call('system/simulation-inventory')['data']['counts'].values())
+    image=io.BytesIO(); Image.new('RGB',(64,64),'navy').save(image,'PNG')
+    request=urllib.request.Request(origin+'/api/v1/images/upload?name=ci-upload.png',data=image.getvalue(),
+        headers={'Origin':origin,'Content-Type':'image/png','X-CSRF-Token':csrf},method='POST')
+    with opener.open(request,timeout=15) as response:
+        assert response.status==201
+        asset=json.load(response)['data']
     blob=opener.open(origin+'/api/v1/images/assets/'+asset['id']+'/file').read()
-    assert hashlib.sha256(blob).hexdigest()==asset['sha256']
-    print('Fresh Compose, initialization, authentication, settings and Mock image checks passed')
+    assert hashlib.sha256(blob).hexdigest()==asset['sha256'] and asset['source_type']=='upload'
+    print('Fresh Compose, authentication, settings, real-only policy and image upload checks passed')
     # Re-run the init service as well: it must validate and retain the exact secret set.
     compose('run','--rm','--no-deps','init')
     compose('restart','db','app','web')

@@ -3,6 +3,8 @@ from datetime import datetime, timedelta, timezone
 from uuid import UUID, uuid4
 
 import pytest
+
+pytestmark = pytest.mark.usefixtures("legacy_simulation")
 from types import SimpleNamespace
 from sqlalchemy import delete
 from sqlalchemy.exc import IntegrityError

@@ -10,6 +10,8 @@ from pathlib import Path
 from uuid import UUID,uuid4
 
 import pytest
+
+pytestmark = pytest.mark.usefixtures("legacy_simulation")
 from sqlalchemy import select
 
 from app.maintenance.audit import inspect,HEAD

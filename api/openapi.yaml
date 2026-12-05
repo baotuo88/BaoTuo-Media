@@ -5207,6 +5207,81 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
       security:
       - adminSession: []
+  /api/v1/system/simulation-inventory:
+    get:
+      tags:
+      - 初始化与系统设置
+      summary: Get Simulation Inventory
+      operationId: get_simulation_inventory_api_v1_system_simulation_inventory_get
+      security:
+      - adminSession: []
+      parameters:
+      - name: kind
+        in: query
+        required: false
+        schema:
+          enum:
+          - jobs
+          - candidates
+          - assets
+          - documents
+          - platform_drafts
+          - runs
+          type: string
+          default: jobs
+          title: Kind
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 100000
+          minimum: 1
+          default: 1
+          title: Page
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Result_Inventory_'
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Forbidden
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Conflict
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unprocessable Entity
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Too Many Requests
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Service Unavailable
 components:
   schemas:
     Adapt:
@@ -5326,7 +5401,7 @@ components:
           title: Variants
         references:
           items:
-            $ref: '#/components/schemas/Reference'
+            $ref: '#/components/schemas/app__schemas__media__Reference'
           type: array
           title: References
       additionalProperties: false
@@ -6109,6 +6184,43 @@ components:
       - title
       - body
       title: Edit
+    Entry:
+      properties:
+        id:
+          type: string
+          format: uuid
+          title: Id
+        label:
+          type: string
+          title: Label
+        evidence:
+          type: string
+          title: Evidence
+        caution:
+          type: string
+          title: Caution
+        reference_count:
+          type: integer
+          title: Reference Count
+        references:
+          items:
+            $ref: '#/components/schemas/app__services__simulation_inventory__Reference'
+          type: array
+          title: References
+        references_more:
+          type: boolean
+          title: References More
+      additionalProperties: false
+      type: object
+      required:
+      - id
+      - label
+      - evidence
+      - caution
+      - reference_count
+      - references
+      - references_more
+      title: Entry
     Error:
       properties:
         code:
@@ -6255,7 +6367,8 @@ components:
           - mock
           - provider
           title: Mode
-          default: mock
+          description: 仅 provider 可生成；mock 仅用于识别并拒绝旧客户端请求。
+          default: provider
         request_id:
           anyOf:
           - type: string
@@ -6587,6 +6700,56 @@ components:
       - base_version
       - images
       title: Images
+    Inventory:
+      properties:
+        generated_at:
+          type: string
+          format: date-time
+          title: Generated At
+        counts:
+          additionalProperties:
+            type: integer
+          type: object
+          title: Counts
+        kind:
+          type: string
+          enum:
+          - jobs
+          - candidates
+          - assets
+          - documents
+          - platform_drafts
+          - runs
+          title: Kind
+        page:
+          type: integer
+          title: Page
+        more:
+          type: boolean
+          title: More
+        entries:
+          items:
+            $ref: '#/components/schemas/Entry'
+          type: array
+          title: Entries
+        read_only:
+          type: boolean
+          title: Read Only
+          default: true
+        notice:
+          type: string
+          title: Notice
+          default: 只读盘点，不删除、不隐藏、不启动任务。关联文章可能含人工修改；无已知引用也不等于可安全删除。手工复制且未保留来源的内容无法自动识别。
+      additionalProperties: false
+      type: object
+      required:
+      - generated_at
+      - counts
+      - kind
+      - page
+      - more
+      - entries
+      title: Inventory
     Job:
       properties:
         id:
@@ -7662,37 +7825,6 @@ components:
       - platform
       - revision_content
       title: RecordDetail
-    Reference:
-      properties:
-        id:
-          type: string
-          format: uuid
-          title: Id
-        title:
-          type: string
-          title: Title
-        version_no:
-          type: integer
-          title: Version No
-        current_version:
-          type: integer
-          title: Current Version
-        purpose:
-          type: string
-          title: Purpose
-        position:
-          type: integer
-          title: Position
-      additionalProperties: false
-      type: object
-      required:
-      - id
-      - title
-      - version_no
-      - current_version
-      - purpose
-      - position
-      title: Reference
     Result_Admin_:
       properties:
         data:
@@ -7774,6 +7906,15 @@ components:
       required:
       - data
       title: Result[ImageTask]
+    Result_Inventory_:
+      properties:
+        data:
+          $ref: '#/components/schemas/Inventory'
+      additionalProperties: false
+      type: object
+      required:
+      - data
+      title: Result[Inventory]
     Result_JobView_:
       properties:
         data:
@@ -8484,6 +8625,55 @@ components:
       - body_markdown
       - details
       title: VersionView
+    app__schemas__media__Reference:
+      properties:
+        id:
+          type: string
+          format: uuid
+          title: Id
+        title:
+          type: string
+          title: Title
+        version_no:
+          type: integer
+          title: Version No
+        current_version:
+          type: integer
+          title: Current Version
+        purpose:
+          type: string
+          title: Purpose
+        position:
+          type: integer
+          title: Position
+      additionalProperties: false
+      type: object
+      required:
+      - id
+      - title
+      - version_no
+      - current_version
+      - purpose
+      - position
+      title: Reference
+    app__services__simulation_inventory__Reference:
+      properties:
+        kind:
+          type: string
+          title: Kind
+        id:
+          type: string
+          title: Id
+        label:
+          type: string
+          title: Label
+      additionalProperties: false
+      type: object
+      required:
+      - kind
+      - id
+      - label
+      title: Reference
   securitySchemes:
     adminSession:
       type: apiKey

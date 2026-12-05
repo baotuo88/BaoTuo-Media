@@ -34,6 +34,8 @@ class PlatformWorker(WritingWorker):
     async def execute(self,row):
         start=monotonic(); status='success'; error=result=None
         try:
+            from app.services.generation_policy import reject_simulation
+            reject_simulation()
             async with asyncio.timeout(self.timeout):
                 async with self.ai.sessions() as db:
                     d=await required(db,PlatformDraft,UUID(row.payload['draft_id']))
@@ -41,6 +43,7 @@ class PlatformWorker(WritingWorker):
                 result=await self.adapter.adapt_document(snapshot,row.payload['profile'],row.payload['options'])
         except asyncio.CancelledError: status,error='cancelled','cancelled'
         except TimeoutError: status,error='failed','timeout'
+        except AIError as exc: status,error='failed',exc.code
         except Exception: status,error='failed','adaptation_failed'
         async with self.ai.sessions.begin() as db:
             r=await required(db,BackgroundJob,row.id,True)
@@ -48,6 +51,8 @@ class PlatformWorker(WritingWorker):
 
 
 async def enqueue(db,worker,id,b):
+    from app.services.generation_policy import reject_simulation
+    reject_simulation()
     await db.execute(select(func.pg_advisory_xact_lock(worker.lock)))
     key='platform:'+str(b.request_id); options=b.model_dump(mode='json',exclude={'request_id'})
     old=await db.scalar(select(BackgroundJob).where(BackgroundJob.idempotency_key==key))

@@ -12,7 +12,7 @@ from app.services.provider_keys import AIError
 from app.services.writing_jobs import WritingWorker,now
 
 
-async def catalog(db):
+async def catalog(db, include_legacy=False):
     local=dict(model_id=None,provider_id=None,model='local-image',provider='本地 Mock',sizes=SIZES,negative=True,max_count=4,default=False)
     entries=[]
     for m,p in await db.execute(select(AIModel,AIProvider).join(AIProvider).where(AIModel.model_type=='image',AIModel.is_enabled,AIProvider.is_enabled).order_by(AIProvider.name,AIModel.name)):
@@ -20,11 +20,13 @@ async def catalog(db):
         sizes=caps.get('image_sizes') or [m.parameters.get('size')]
         entries.append(dict(model_id=str(m.id),provider_id=str(p.id),model=m.name,provider=p.name,
             sizes=[s for s in sizes if s in SIZES],negative=caps.get('negative_prompt',False),max_count=min(4,caps.get('max_images',1)),default=m.is_default))
-    return [local,*entries]
+    return [local,*entries] if include_legacy else entries
 
 
 async def submit(db,worker,body,retry=None):
-    routes=await catalog(db)
+    from app.services.generation_policy import reject_simulation
+    reject_simulation()
+    routes=await catalog(db, include_legacy=True)
     r=next((x for x in routes if x['model_id']==(str(body.model_id) if body.model_id else None)),None)
     if not r or (body.provider_id and str(body.provider_id)!=r['provider_id']): raise AIError('invalid_route','所选模型不可用。',409)
     if body.size not in r['sizes'] or body.count>r['max_count'] or (body.negative and not r['negative']):
@@ -69,6 +71,8 @@ class ImageWorker(WritingWorker):
     async def execute(self,row):
         start=monotonic(); created=[]; p=row.payload['params']
         try:
+            from app.services.generation_policy import reject_simulation
+            reject_simulation()
             from app.services.system_settings import configure_store
             async with self.ai.sessions() as db:
                 await configure_store(db, self.store)

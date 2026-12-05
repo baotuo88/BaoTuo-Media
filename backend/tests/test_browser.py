@@ -22,6 +22,32 @@ from app.services.auth import create_admin
 from conftest import BACKEND
 
 
+async def configure_browser_writing(page, app, origin, monkeypatch):
+    import httpx
+    from playwright.async_api import expect
+    from test_providers import BASE
+    await page.get_by_role('link', name='AI 选题', exact=True).click()
+    await expect(page.get_by_role('button', name='开始真实生成')).to_be_disabled()
+    await expect(page.get_by_label('生成方式')).to_have_count(0)
+    monkeypatch.setenv('APP_SECRET_KEY', secrets.token_hex(32))
+    monkeypatch.setenv('AI_ALLOWED_BASE_URLS', BASE)
+    token = (await (await page.request.get(origin+'/api/v1/auth/csrf')).json())['data']['token']
+    headers = {'X-CSRF-Token':token}
+    response = await page.request.post(origin+'/api/v1/providers', headers=headers, data={
+        'name':'Controlled browser writing', 'base_url':BASE, 'api_key':'controlled-only'})
+    assert response.ok
+    provider = (await response.json())['data']['id']
+    response = await page.request.post(origin+'/api/v1/providers/'+provider+'/models', headers=headers,
+                                     data={'name':'controlled-text','model_type':'text','is_default':True})
+    assert response.ok
+    def upstream(req):
+        prompt = json.loads(req.content)['messages'][0]['content']
+        text = json.dumps([{'title':'阳台种植指南','summary':'园艺选题'}], ensure_ascii=False) if 'JSON 数组' in prompt else '## 园艺大纲\n\n选择容器，安排日常养护。'
+        return httpx.Response(200,json={'choices':[{'message':{'content':text}}], 'usage':{'prompt_tokens':12,'completion_tokens':8}})
+    app.state.ai.transport = httpx.MockTransport(upstream)
+    await page.reload()
+
+
 async def check_live_writing(page, app, tmp_path, origin, monkeypatch):
     """Real browser + real queue + controlled provider; lost ACK must not bill twice."""
     import httpx
@@ -51,7 +77,6 @@ async def check_live_writing(page, app, tmp_path, origin, monkeypatch):
     await page.set_viewport_size({'width':1280,'height':900})
     await page.goto(origin+'/admin/writing/editor?id='+doc['id'])
     await page.get_by_text('AI 编辑与创作',exact=False).click()
-    await page.get_by_label('生成方式').select_option('provider')
     await page.get_by_label('文本模型').select_option(model['id'])
     # Server accepts the job, but the browser loses the response.
     async def lose_ack(route):
@@ -270,25 +295,42 @@ async def test_auth_ui(migrated_url,tmp_path,monkeypatch,managed):
                         await expect(page.get_by_text('设置已保存，将用于后续请求和任务；无需重启。')).to_be_visible()
                         await page.reload()
                         await expect(page.get_by_label('容量预警百分比')).to_have_value('75')
+                        await page.get_by_role('button',name='查看历史模拟数据清单').click()
+                        report = page.get_by_role('region',name='历史模拟数据清单')
+                        await expect(report.get_by_text('本页没有匹配数据。')).to_be_visible()
+                        await report.get_by_label('清单类别').select_option('assets')
+                        await expect(report.get_by_text('本页没有匹配数据。')).to_be_visible()
+                        async with page.expect_download() as inventory_download:
+                            await report.get_by_role('button',name='下载本页清单 JSON').click()
+                        report_path = tmp_path/'simulation-inventory.json'
+                        await (await inventory_download.value).save_as(report_path)
+                        assert json.loads(report_path.read_text('utf-8'))['read_only']
                         await page.get_by_role('link',name='管理首页').click()
                         assert await page.evaluate("async()=> (await fetch('/api/v1/auth/logout',{method:'POST'})).status") == 403
                         await page.get_by_role('link',name='图片与素材中心').click()
-                        await page.get_by_label('图片描述').fill('浏览器图像验收')
-                        await page.get_by_role('button',name='提交 Mock 任务').click()
-                        await page.get_by_alt_text('Mock 生成结果').click()
+                        await expect(page.get_by_role('button',name='提交 Mock 任务')).to_have_count(0)
+                        await page.get_by_role('link',name='AI 生图（未开放）').click()
+                        await expect(page.get_by_role('heading',name='AI 图片生成尚未开放')).to_be_visible()
+                        await page.get_by_role('link',name='打开素材库并上传图片').click()
+                        from PIL import Image
+                        image_path = tmp_path/'browser-upload.png'
+                        Image.new('RGB',(256,256),'navy').save(image_path)
+                        await page.get_by_label('上传图片').set_input_files(str(image_path))
+                        await page.get_by_alt_text('browser-upload.png').click()
                         sample=page.locator('img.asset-full'); await expect(sample).to_be_visible()
                         assert await sample.evaluate('async img=>{await img.decode();return img.naturalWidth>0 && img.naturalHeight>0}')
                         await page.get_by_role('button',name='人工采纳').click()
                         await expect(page.get_by_text('采纳于',exact=False)).to_be_visible()
                         await page.get_by_role('link',name='管理首页').click()
                         await page.get_by_role('link', name='创作工作台').click()
+                        await configure_browser_writing(page, app, origin, monkeypatch)
                         await page.get_by_role('link',name='标题工厂').click()
                         await page.get_by_label('主题',exact=True).fill('阳台种植')
-                        await page.get_by_role('button',name='生成建议').click()
+                        await page.get_by_role('button',name='开始真实生成').click()
                         await expect(page.get_by_role('button',name='收藏').first).to_be_visible()
                         await page.get_by_role('link', name='AI 选题').click()
                         await page.get_by_label('主题',exact=True).fill('周末园艺')
-                        await page.get_by_role('button',name='生成建议').click()
+                        await page.get_by_role('button',name='开始真实生成').click()
                         await page.get_by_role('button',name='创建文章').first.click()
                         await page.get_by_label('Markdown 正文').fill('## 我的草稿\n\n保留人工正文')
                         await expect(page.get_by_text('v2',exact=True)).to_be_visible()
@@ -308,7 +350,7 @@ async def test_auth_ui(migrated_url,tmp_path,monkeypatch,managed):
                         await expect(page.get_by_label('Markdown 正文')).to_have_value('故障恢复样稿')
                         source_url=page.url
                         await page.get_by_text('AI 编辑与创作',exact=False).click()
-                        await page.get_by_role('button',name='生成建议').click()
+                        await page.get_by_role('button',name='开始真实生成').click()
                         await expect(page.get_by_role('button',name='采纳建议')).to_be_visible()
                         await expect(page.get_by_label('Markdown 正文')).to_have_value('故障恢复样稿')
                         await page.get_by_role('button',name=re.compile('^v2 ·')).click()
@@ -337,8 +379,8 @@ async def test_auth_ui(migrated_url,tmp_path,monkeypatch,managed):
                         center_url=page.url
                         await page.get_by_label('目标平台').select_option('wechat')
                         await page.get_by_role('button',name='创建独立平台稿').click()
-                        await page.get_by_role('button',name='提交 Mock 适配').click()
-                        await expect(page.get_by_label('平台稿标题')).to_have_value(re.compile('编辑手记'))
+                        await expect(page.get_by_text('AI 自动平台适配尚未开放。',exact=False)).to_be_visible()
+                        await expect(page.get_by_label('平台稿标题')).not_to_be_empty()
                         await page.get_by_role('button',name='预览与检查').click()
                         await expect(page.get_by_text('本地模拟预览，不代表平台最终发布效果。')).to_be_visible()
                         await expect(page.locator('article.platform-preview img')).to_have_attribute('src',re.compile(asset_id))
@@ -347,8 +389,8 @@ async def test_auth_ui(migrated_url,tmp_path,monkeypatch,managed):
                         await page.get_by_label('固定源文版本').select_option('3')
                         await page.get_by_label('目标平台').select_option('xiaohongshu')
                         await page.get_by_role('button',name='创建独立平台稿').click()
-                        await page.get_by_role('button',name='提交 Mock 适配').click()
-                        await expect(page.get_by_label('平台稿标题')).to_have_value(re.compile('体验笔记'))
+                        await expect(page.get_by_text('AI 自动平台适配尚未开放。',exact=False)).to_be_visible()
+                        await expect(page.get_by_label('平台稿标题')).not_to_be_empty()
                         await page.get_by_label('平台稿 Markdown 正文').fill('本地独立平台稿')
                         await expect(page.get_by_text('平台稿已保存',exact=True)).to_be_visible()
                         await page.reload()

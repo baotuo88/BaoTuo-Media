@@ -155,6 +155,9 @@ def job_info(row, detail=False):
 
 @router.post('/jobs', status_code=202, response_model=Result[JobView])
 async def submit(body: Generate, db: Session, request: Request):
+    if body.mode == 'mock':
+        from app.services.generation_policy import reject_simulation
+        reject_simulation()
     fingerprint = hashlib.sha256(json.dumps(body.model_dump(mode='json', exclude={'request_id'}),
                                             sort_keys=True, ensure_ascii=False).encode()).hexdigest()
     token = 'writing:' + str(body.request_id) if body.request_id else None

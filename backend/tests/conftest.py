@@ -79,3 +79,9 @@ def migrated_url(new_database):
     with new_database() as url:
         migrate(url, 'upgrade', 'head')
         yield url
+
+
+@pytest.fixture
+def legacy_simulation(monkeypatch):
+    """Historical data regression only; production has no simulation enable switch."""
+    monkeypatch.setattr('app.services.generation_policy.reject_simulation', lambda: None)

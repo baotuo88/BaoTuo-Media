@@ -5,6 +5,8 @@ from datetime import timedelta
 from uuid import UUID
 
 import pytest
+
+pytestmark = pytest.mark.usefixtures("legacy_simulation")
 from PIL import Image
 from sqlalchemy import delete
 from sqlalchemy.exc import IntegrityError

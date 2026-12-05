@@ -4,8 +4,9 @@ import os
 from pathlib import Path
 import secrets
 from datetime import timedelta
+from typing import Annotated
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Query, Request
 from pydantic import Field, SecretStr
 from sqlalchemy import func, select
 
@@ -15,6 +16,7 @@ from app.models import AppSetting, AppUser
 from app.schemas.common import DTO, ErrorResponse, Result
 from app.services.auth import AuthError, HASHER, event, validate_password
 from app.services.system_settings import KEY, Preferences, preferences
+from app.services.simulation_inventory import Inventory, Kind, inventory
 
 router = APIRouter(prefix='/api/v1/system', tags=['初始化与系统设置'],
                    responses={n:{'model':ErrorResponse} for n in (401,403,409,422,429,503)})
@@ -88,6 +90,11 @@ async def setup(body: SetupInput, request: Request, db: Session):
 @router.get('/preferences', response_model=Result[Preferences], dependencies=[Depends(require_admin)])
 async def get_preferences(db: Session):
     return {'data':await preferences(db)}
+
+
+@router.get('/simulation-inventory', response_model=Result[Inventory], dependencies=[Depends(require_admin)])
+async def get_simulation_inventory(db: Session, kind: Kind = 'jobs', page: Annotated[int, Query(ge=1, le=100000)] = 1):
+    return {'data':await inventory(db, kind, page)}
 
 
 @router.put('/preferences', response_model=Result[Preferences], dependencies=[Depends(require_admin)])

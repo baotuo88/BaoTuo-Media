@@ -27,7 +27,7 @@ class Brief(DTO):
 
 class Generate(DTO):
     task: Task
-    mode: Literal['mock', 'provider'] = 'mock'
+    mode: Literal['mock', 'provider'] = Field('provider', description='仅 provider 可生成；mock 仅用于识别并拒绝旧客户端请求。')
     request_id: UUID | None = None
     template_key: Key | None = None
     brief: Brief = Field(default_factory=Brief)

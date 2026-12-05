@@ -23,9 +23,11 @@ class AIService:
         self.writer = MockWriter()
 
     async def mock_image(self,size,seed):
+        from app.services.generation_policy import reject_simulation
+        reject_simulation()
         return await asyncio.to_thread(render_sample,size,seed)
 
-    async def writing_route(self, db, model_id=None, provider_id=None, mode='mock'):
+    async def writing_route(self, db, model_id=None, provider_id=None, mode='provider'):
         try:
             model, provider = await self._resolve(db, 'text', model_id)
         except AIError:
@@ -42,8 +44,10 @@ class AIService:
         return {'base_url': provider.base_url, 'protocol': provider.protocol,
                 'parameters': model.parameters, 'timeout': provider.config_json.get('timeout', 30)}
 
-    async def writing(self, route, task, prompt, brief, source, mode='mock', snapshot=None):
+    async def writing(self, route, task, prompt, brief, source, mode='provider', snapshot=None):
         if mode == 'mock':
+            from app.services.generation_policy import reject_simulation
+            reject_simulation()
             return await self.writer.generate(task, prompt, brief, source, route['model'])
         # Resolve the explicit queued selection; never follow a newly changed default.
         model, provider = await self.resolve('text', UUID(route['model_id']))

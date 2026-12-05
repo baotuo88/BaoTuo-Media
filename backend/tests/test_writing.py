@@ -3,6 +3,8 @@ from uuid import uuid4
 
 import pytest
 
+pytestmark = pytest.mark.usefixtures("legacy_simulation")
+
 from app.adapters.openai_compatible import Output
 from app.services.provider_keys import AIError
 from app.services.writing_text import render
@@ -12,7 +14,7 @@ from test_database import connection
 
 
 async def send(c, task, **kw):
-    r = await c.post('writing/jobs',json={'task':task,'brief':{'theme':'家庭园艺','count':2}, **kw})
+    r = await c.post('writing/jobs',json={'task':task,'mode':'mock','brief':{'theme':'家庭园艺','count':2}, **kw})
     assert r.status_code==202, r.text
     return r.json()['data']['id']
 
@@ -60,14 +62,14 @@ async def test_routes_and_templates(studio):
     m=(await c.post(f'providers/{p}/models',json={'name':'custom','model_type':'text','is_default':True})).json()['data']['id']
     for args in ({},{'model_id':m,'provider_id':p}):
         row=await wait(c,await send(c,'short',**args)); assert row['route']['model_id']==m and row['route']['provider_id']==p
-    assert (await c.post('writing/jobs',json={'task':'short','source':'x','model_id':m,'provider_id':str(uuid4())})).status_code==422
+    assert (await c.post('writing/jobs',json={'mode':'mock','task':'short','source':'x','model_id':m,'provider_id':str(uuid4())})).status_code==422
     assert (await c.post('writing/jobs',json={'task':'short'})).status_code==422
     form={'template_key':'custom.a','category':'short','name':'A','system_prompt':'{{voice}}','user_template':'{{source}}'}
     row=(await c.post('writing/templates',json=form)).json()['data']; assert row['variables']==['source','voice']
     assert (await c.post('writing/templates/'+row['id']+'/preview',json={'values':{'voice':'hi','source':'world'}})).json()['data']=='hi\n\nworld'
     assert (await wait(c,await send(c,'short',template_key='custom.a',values={'voice':'hi'})))['version']==1
     assert (await c.post('writing/templates',json={**form,'base_version':1,'is_active':False})).json()['data']['version']==2
-    assert (await c.post('writing/jobs',json={'task':'short','source':'x','template_key':'custom.a'})).status_code==409
+    assert (await c.post('writing/jobs',json={'mode':'mock','task':'short','source':'x','template_key':'custom.a'})).status_code==409
     assert len((await c.get('writing/templates?key=custom.a')).json()['data'])==2
     assert (await c.delete('writing/templates/custom.a')).is_success
     c.headers.pop('X-CSRF-Token'); assert (await c.post('writing/documents',json={})).status_code==403
