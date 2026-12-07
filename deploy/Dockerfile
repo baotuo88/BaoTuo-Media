@@ -15,12 +15,23 @@ FROM postgres:16-bookworm AS pgtools
 RUN mkdir -p /opt/pg16/bin /opt/pg16/lib && cp /usr/lib/postgresql/16/bin/pg_dump /usr/lib/postgresql/16/bin/pg_restore /opt/pg16/bin/ && \
     ldd /opt/pg16/bin/* | awk '/=> \/.* \(/ {print $3}' | sort -u | while read -r lib; do cp -L "$lib" /opt/pg16/lib/; done
 
+FROM python:3.12-slim-bookworm AS python-dependencies
+WORKDIR /build
+COPY backend/requirements-build.txt backend/requirements.txt ./
+# jieba is an audited pure-Python source release. Build tools are hash-locked
+# and stay in this stage; PEP 517 cannot fetch additional unpinned tools.
+RUN pip install --no-cache-dir --require-hashes -r requirements-build.txt && \
+    pip install --no-cache-dir --prefix=/opt/baotuo-python --no-build-isolation --require-hashes -r requirements.txt && \
+    PYTHONPATH=/opt/baotuo-python/lib/python3.12/site-packages pip check
+
 FROM python:3.12-slim-bookworm AS base
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 WORKDIR /app
+RUN apt-get update && apt-get install -y --no-install-recommends fonts-noto-cjk && rm -rf /var/lib/apt/lists/*
 RUN groupadd -g 10001 baotuo && useradd -r -u 10001 -g baotuo baotuo && install -d -m 0700 -o baotuo -g baotuo /data/media /data/backups /data/drills
-COPY backend/requirements.txt ./requirements.txt
-RUN pip install --no-cache-dir --require-hashes -r requirements.txt
+COPY --from=python-dependencies /opt/baotuo-python/ /usr/local/
+COPY deploy/licenses/jieba-0.42.1.LICENSE /usr/local/share/licenses/jieba-0.42.1/LICENSE
+RUN pip check
 COPY backend/app/ ./backend/app/
 COPY backend/alembic/ ./backend/alembic/
 COPY backend/alembic.ini ./backend/

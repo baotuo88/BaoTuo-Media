@@ -7,5 +7,8 @@ asyncpg>=0.30,<1
 uvicorn>=0.34,<1
 argon2-cffi>=25.1,<26
 httpx>=0.28,<1
+httpcore>=1.0.9,<1.1
 cryptography>=46,<51
 pillow==13.0.0
+trafilatura==2.4.0
+newspaper4k[zh]==0.9.6.1

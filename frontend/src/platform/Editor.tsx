@@ -1,6 +1,7 @@
 import {useEffect,useRef,useState} from 'react';
 import {msg,Pages,State,useRows} from '../writing/shared';
 import {call,Detail,download,href,Job,labels,Pic,Profile,root} from './common';
+import Suggestions from './Suggestions';
 
 type Preview={draft:Detail;profile:Profile;notice:string;warnings:string[]};
 type Form={title:string;body:string;summary:string;tags:string;hashtags:string};
@@ -67,7 +68,7 @@ export default function Editor({id}:{id:string}){
  const act=(suffix:string,method='POST',data:unknown=base)=>run(async()=>{install(await call<Detail>(path+suffix,method,data));I('已更新平台稿')});
  const updatePic=(idx:number,patch:Partial<Pic>)=>S(pics.map((x,i)=>idx===i?{...x,...patch}:x));
  function move(idx:number,by:number){const next=[...pics];[next[idx],next[idx+by]]=[next[idx+by],next[idx]];S(next)}
- return <><small>{preview?.profile.display_name||d.platform} · 独立平台稿 · 源 v{d.source_version??'?'} / 稿 v{d.adaptation_version}</small><h1>{d.title||'无标题平台稿'}</h1><p>{labels[d.status]}　{d.platform_options.mock?'历史模拟适配（待核查）':'源文快照'}　{d.platform_options.adapted_at&&new Date(d.platform_options.adapted_at).toLocaleString()}</p>
+ return <><small>{preview?.profile.display_name||d.platform} · 独立平台稿 · 源 v{d.source_version??'?'} / 稿 v{d.adaptation_version}</small><h1>{d.title||'无标题平台稿'}</h1><p>{labels[d.status]}　{d.platform_options.mock?'历史模拟适配（待核查）':d.platform_options.ai_job_id?'已采纳 AI 改写':'源文快照'}　{d.platform_options.adapted_at&&new Date(d.platform_options.adapted_at).toLocaleString()}</p>
  {recovery&&<section className="recovery" aria-label="未同步的平台稿"><h2>发现未同步的平台稿</h2>
   <p>请先恢复或丢弃本地副本，再继续编辑。下载副本后仍会保留恢复选择。</p>
   {recovery.draft?<><p>本地副本 v{recovery.draft.version} · 服务器 v{d.adaptation_version}</p>
@@ -80,7 +81,7 @@ export default function Editor({id}:{id:string}){
  <p role="status">{info}</p>{error&&<p role="alert">{error}</p>}
  <fieldset disabled={!!recovery}>
  <nav aria-label="平台稿面板">{tabs.map(t=><button key={t} disabled={t===tab||busy} onClick={()=>T(t)}>{t}</button>)}</nav>
- {tab===tabs[0]&&<><p>AI 自动平台适配尚未开放。当前保留源文快照，请人工编辑平台稿；不会生成模拟内容。</p>{j&&<p>历史模拟任务 · {labels[j.status]} {j.error_message} {['queued','running'].includes(j.status)&&<button onClick={()=>run(async()=>{J(await call<Job>('jobs/'+j.id+'/cancel','POST'));install(await call<Detail>(path))})}>取消任务</button>}</p>}
+ {tab===tabs[0]&&<><Suggestions draft={d} disabled={locked||!!recovery} onApply={install}/>{j&&<p>历史模拟任务 · {labels[j.status]} {j.error_message} {['queued','running'].includes(j.status)&&<button onClick={()=>run(async()=>{J(await call<Job>('jobs/'+j.id+'/cancel','POST'));install(await call<Detail>(path))})}>取消任务</button>}</p>}
  <fieldset disabled={busy||d.status==='adapting'||!!d.source_snapshot.legacy}><label>平台稿标题<input maxLength={500} value={f.title} onChange={e=>change('title',e.target.value)}/></label><label>平台摘要<textarea value={f.summary} maxLength={10000} onChange={e=>change('summary',e.target.value)}/></label><label>平台稿 Markdown 正文<textarea rows={16} maxLength={200000} value={f.body} onChange={e=>change('body',e.target.value)}/></label><div className="fields"><label>标签（逗号分隔）<input value={f.tags} onChange={e=>change('tags',e.target.value)}/></label><label>话题（逗号分隔）<input value={f.hashtags} onChange={e=>change('hashtags',e.target.value)}/></label></div><button disabled={!dirty} onClick={save}>保存平台稿</button>
  </fieldset>
  <details><summary>适配历史</summary><State loading={jobs.loading} empty={!jobs.rows.length} error={jobs.error}/>{jobs.rows.map(x=><p key={x.id}>{x.id} · {labels[x.status]} {x.error_message}</p>)}<Pages page={jobPage} set={jobPaging} more={jobs.more}/></details>

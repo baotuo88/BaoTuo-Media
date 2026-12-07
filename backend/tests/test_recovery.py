@@ -18,7 +18,10 @@ from app.maintenance.audit import inspect,HEAD
 from app.maintenance.recovery import backup,restore,connection,snapshot
 from app.maintenance.retention import retention,policy
 from app.maintenance.vault import Fault,verify,unpack,private,exclusive
-from app.models import AIProvider
+from app.models import AIProvider, NewsContent, NewsCrawlLog, NewsCrawlTask, NewsHotSnapshot, NewsItem, NewsSource
+from app.models import (BackgroundJob, NewsAIAnalysis, NewsDailyReport, NewsEvent, NewsEventItem,
+                        NewsEventChange, NewsTag, NewsItemTag, NewsTopic, NewsTopicReference)
+from app.services.writing_jobs import now
 from app.services.provider_keys import AIError,seal
 from conftest import BACKEND
 from test_images import start,done,lab
@@ -36,8 +39,44 @@ async def test_paired_drill(lab,migrated_url,tmp_path,monkeypatch):
     rec=await data(c.post(path+'/publications',json=published(d,2))); await data(c.post('platform/publications/'+rec['id']+'/metrics',json={'kind':'reads','value':7,'observed_at':'2021-02-03T00:00:00Z'}))
     pid=uuid4(); cipher=seal(pid,'synthetic-backup-fixture'); master=os.environ['APP_SECRET_KEY']
     async with state.db.sessions.begin() as db: db.add(AIProvider(id=pid,name='offline',provider_type='llm',protocol='openai-compatible',api_key_ciphertext=cipher))
+    # Synthetic fixtures only: no platform registration or external collection.
+    async with state.db.sessions.begin() as db:
+        news_source=NewsSource(source_key='backup-news-fixture',name='Backup test source',kind='hotlist',platform_key='weibo',hotlist_api_url='https://hotlists.example.org/weibo')
+        db.add(news_source); await db.flush()
+        news_item=NewsItem(source_id=news_source.id,source_native_id='backup-fixture-1',title='Synthetic recovery fixture',source_name_snapshot=news_source.name,favorite=True)
+        news_task=NewsCrawlTask(source_id=news_source.id,trigger='system',status='succeeded',items_seen=1,items_created=1)
+        db.add_all([news_item,news_task]); await db.flush()
+        db.add_all([
+            NewsContent(news_item_id=news_item.id,extraction_status='failed',safe_error_code='test_fixture_no_content'),
+            NewsCrawlLog(task_id=news_task.id,source_id=news_source.id,phase='persist',safe_message='Synthetic backup fixture'),
+            NewsHotSnapshot(source_id=news_source.id,crawl_task_id=news_task.id,news_item_id=news_item.id,rank=1,title_snapshot=news_item.title),
+        ])
+        news_job = BackgroundJob(job_type='news.ai', status='success', max_attempts=1, payload={'fixture':'backup-only'})
+        db.add(news_job); await db.flush()
+        news_analysis = NewsAIAnalysis(id=news_job.id, kind='daily', status='success', provider_id=pid,
+            provider_name='offline', model='controlled-backup-fixture', prompt_version=1, schema_hash='a'*64,
+            input_hash='b'*64, references=[{'id':str(news_item.id)}], result={'summary':'controlled fixture'}, generated_at=now())
+        news_event = NewsEvent(title='Recovery fixture event', first_seen_at=now(), last_seen_at=now())
+        news_tag = NewsTag(name='recovery-fixture')
+        db.add_all([news_analysis, news_event, news_tag]); await db.flush()
+        news_topic = NewsTopic(analysis_id=news_analysis.id, position=0, title='Recovery fixture topic',
+            rationale='Controlled source provenance', scores={}, status='drafted', document_id=UUID(doc))
+        db.add(news_topic); await db.flush()
+        db.add_all([
+            NewsDailyReport(analysis_id=news_analysis.id, report_date=now().date(), title='Controlled brief',
+                            summary='One fixture', highlights=[], caveats=['Test only']),
+            NewsEventItem(event_id=news_event.id, news_item_id=news_item.id),
+            NewsEventChange(event_id=news_event.id, action='create', details={'fixture':True}),
+            NewsItemTag(news_item_id=news_item.id, tag_id=news_tag.id),
+            NewsTopicReference(topic_id=news_topic.id, news_item_id=news_item.id,
+                title_snapshot=news_item.title, source_name_snapshot=news_source.name),
+        ])
     m=await backup(migrated_url,media,vault); id=m['id']; folder=vault/id
     assert m['file_count']==4 and m['records']['platform_derivatives']==1 and m['records']['publishing_records']==1 and m['records']['manual_metrics']==1
+    assert m['migration']==HEAD
+    assert all(m['records'][table]==1 for table in ('news_sources','news_items','news_contents','news_crawl_tasks','news_crawl_logs','news_hot_snapshots'))
+    assert all(m['records'][table]==1 for table in ('news_ai_analyses','news_daily_reports','news_events',
+        'news_event_items','news_event_changes','news_tags','news_item_tags','news_topics','news_topic_references'))
     assert set(p.name for p in folder.iterdir())=={'manifest.json','manifest.hmac','checksums.sha256','application-version.txt','migration-version.txt','database.dump.enc','media.tar.enc'}
     assert 'synthetic-backup-fixture' not in (folder/'manifest.json').read_text() and verify(folder,id)==m
     with pytest.raises(Fault,match='backup_exists'): await backup(migrated_url,media,vault,id)
@@ -51,6 +90,14 @@ async def test_paired_drill(lab,migrated_url,tmp_path,monkeypatch):
     async with connection(admin,name) as db:
         assert await db.fetchval('SELECT count(*) FROM admin_sessions')==0 and await db.fetchval('SELECT value FROM manual_metrics')==7
         assert await db.fetchval('SELECT revision_number FROM publishing_records')==2
+        assert await db.fetchval('SELECT favorite FROM news_items WHERE id=$1',news_item.id) is True
+        assert await db.fetchval('SELECT news_item_id FROM news_hot_snapshots')==news_item.id
+        assert await db.fetchval('SELECT safe_error_code FROM news_contents')=='test_fixture_no_content'
+        assert await db.fetchval('SELECT enabled FROM news_sources') is False
+        assert await db.fetchval('SELECT hotlist_api_url FROM news_sources')=='https://hotlists.example.org/weibo'
+        assert await db.fetchval('SELECT document_id FROM news_topics')==UUID(doc)
+        assert await db.fetchval('SELECT news_item_id FROM news_topic_references')==news_item.id
+        assert await db.fetchval('SELECT analysis_id FROM news_daily_reports')==news_analysis.id
     for k,v in [('APP_SECRET_KEY',''),('APP_SECRET_KEY',secrets.token_hex(32))]:
         monkeypatch.setenv(k,v); failed='bt_restore_'+uuid4().hex
         with pytest.raises(AIError): await restore(admin,failed,drill/failed,vault,id,drill,True)

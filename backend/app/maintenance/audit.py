@@ -3,13 +3,18 @@ import hashlib
 import json
 from pathlib import Path
 
+from alembic.script import ScriptDirectory
 from PIL import Image
 
 from app.models import Base
 from app.services.image_store import KEY, MIMES
 from .vault import digest, regular, require
 
-HEAD='0007_operations'
+# Read packaged migrations so adding a revision cannot silently disable backups.
+# get_current_head also rejects ambiguous multiple-head migration trees.
+HEAD=ScriptDirectory(str(Path(__file__).resolve().parents[2]/'alembic')).get_current_head()
+if HEAD is None:
+    raise RuntimeError('Packaged database migrations have no head')
 VERSION='1.0.0'
 TABLES=tuple(sorted(Base.metadata.tables))
 

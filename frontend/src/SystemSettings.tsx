@@ -44,7 +44,7 @@ export default function SystemSettings(){
   useEffect(()=>{void load();},[]);
   async function save(e:FormEvent){e.preventDefault();setBusy(true);setError('');setNotice('');try{setValue((await api<Preferences>('system/preferences','PUT',value,true)).data);setNotice('设置已保存，将用于后续请求和任务；无需重启。');}catch(e){setError(msg(e));}finally{setBusy(false);}}
   return <><section className="catalog writing settings-page"><h1>系统设置</h1>
-    <p>文字创作仅使用真实 AI；AI 生图和自动平台适配尚未开放，上传图片与手动编辑不受影响。<a href="/admin/providers">供应商与模型管理</a></p>
+    <p>文字创作与图片生成使用真实 AI；配置图片协议后可生图。平台改写先生成建议，人工采纳后生效。上传图片与手动编辑可用。<a href="/admin/providers">供应商与模型管理</a></p>
     {!value&&!error&&<p role="status">正在读取…</p>}{error&&<p role="alert">{error} <button onClick={()=>void load()}>重新读取</button></p>}
     {value&&<form onSubmit={save}><fieldset disabled={busy}>{fields.map(([key,label,min,max])=><label key={key}>{label}<input type="number" required min={min} max={max} step={1} value={value[key]} onChange={e=>setValue({...value,[key]:Number(e.target.value)})}/></label>)}
       <p>小主机建议并发保持 1。写作、图片和平台适配分别限制；降低限制不会中断已运行任务。</p>

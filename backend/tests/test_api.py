@@ -68,9 +68,31 @@ def test_contracts():
     validate(live)
     validate(planned)
     assert live == create_app().openapi()
-    assert {p for p in live['paths'] if not p.startswith(('/api/v1/writing/','/api/v1/images/','/api/v1/platform/'))} == {'/api/v1/system/simulation-inventory','/api/v1/system/setup','/api/v1/system/preferences','/api/v1/maintenance/status','/api/v1/health', *('/api/v1/auth/' + p for p in ('login', 'logout', 'me', 'csrf')),
+    assert {p for p in live['paths'] if not p.startswith(('/api/v1/writing/','/api/v1/images/','/api/v1/platform/','/api/v1/illustrations/','/api/v1/news/'))} == {'/api/v1/system/simulation-inventory','/api/v1/system/setup','/api/v1/system/preferences','/api/v1/maintenance/status','/api/v1/health', *('/api/v1/auth/' + p for p in ('login', 'logout', 'me', 'csrf')),
                                   *('/api/v1/' + p for p in ('providers', 'providers/{provider_id}', 'providers/{provider_id}/key',
                                     'providers/{provider_id}/test', 'providers/{provider_id}/models', 'models', 'models/{model_id}'))}
+    assert {p for p in live['paths'] if p.startswith('/api/v1/illustrations/')} == {
+        '/api/v1/illustrations/documents/{id}/plans', '/api/v1/illustrations/plans/{id}'}
+    assert {p for p in live['paths'] if p.startswith('/api/v1/news/')} == {
+        '/api/v1/news/dashboard',
+        '/api/v1/news/sources', '/api/v1/news/sources/{source_id}',
+        '/api/v1/news/sources/{source_id}/crawl', '/api/v1/news/sources/{source_id}/verify',
+        '/api/v1/news/sources/{source_id}/logs',
+        '/api/v1/news/items', '/api/v1/news/items/{item_id}',
+        '/api/v1/news/items/{item_id}/content', '/api/v1/news/items/{item_id}/extract',
+        '/api/v1/news/content-jobs', '/api/v1/news/content-jobs/{job_id}',
+        '/api/v1/news/tasks', '/api/v1/news/tasks/{task_id}/logs', '/api/v1/news/tasks/{task_id}/retry',
+        '/api/v1/news/tasks/{task_id}',
+        '/api/v1/news/hot-snapshots', '/api/v1/news/hotlists/platforms',
+        '/api/v1/news/analyses', '/api/v1/news/analyses/{analysis_id}',
+        '/api/v1/news/analyses/{analysis_id}/topics', '/api/v1/news/analyses/{analysis_id}/events', '/api/v1/news/reports',
+        '/api/v1/news/items/{item_id}/labels', '/api/v1/news/items/{item_id}/related',
+        '/api/v1/news/events', '/api/v1/news/events/{event_id}',
+        '/api/v1/news/events/{event_id}/changes', '/api/v1/news/events/{event_id}/items',
+        '/api/v1/news/events/{event_id}/merge', '/api/v1/news/events/{event_id}/split',
+        '/api/v1/news/topics', '/api/v1/news/topics/{topic_id}', '/api/v1/news/topics/{topic_id}/draft',
+        '/api/v1/news/documents/{document_id}/references',
+    }
     for name in ('me', 'csrf', 'logout'):
         op = next(iter(live['paths']['/api/v1/auth/' + name].values()))
         assert op['security'] == [{'adminSession': []}]
@@ -78,5 +100,5 @@ def test_contracts():
         assert op['security']==[{'adminSession': []}]
     assert len(planned['paths']) == 13 and planned['info']['x-status'] == 'planned'
     for p, ops in live['paths'].items():
-        if p.startswith(('/api/v1/writing/','/api/v1/images/','/api/v1/platform/')):
+        if p.startswith(('/api/v1/writing/','/api/v1/images/','/api/v1/platform/','/api/v1/illustrations/','/api/v1/news/')):
             assert all(op['security']==[{'adminSession': []}] for op in ops.values())

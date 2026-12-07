@@ -1414,6 +1414,72 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: Unprocessable Entity
+  /api/v1/writing/documents/{doc_id}/versions/{n}/compare:
+    get:
+      tags:
+      - 创作工作台
+      summary: Compare Versions
+      operationId: compare_versions_api_v1_writing_documents__doc_id__versions__n__compare_get
+      security:
+      - adminSession: []
+      parameters:
+      - name: doc_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Doc Id
+      - name: n
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: N
+      - name: against
+        in: query
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+          title: Against
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Result_VersionComparison_'
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not Found
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Conflict
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unprocessable Entity
   /api/v1/writing/templates:
     get:
       tags:
@@ -2145,6 +2211,7 @@ paths:
           enum:
           - cancel
           - retry
+          - recover
           type: string
           title: Action
       responses:
@@ -4781,6 +4848,310 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: Too Many Requests
+  /api/v1/platform/drafts/{id}/suggestions:
+    post:
+      tags:
+      - 真实平台改写
+      summary: Create
+      operationId: create_api_v1_platform_drafts__id__suggestions_post
+      security:
+      - adminSession: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SuggestionOrder'
+      responses:
+        '202':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Result_dict_'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    get:
+      tags:
+      - 真实平台改写
+      summary: History
+      operationId: history_api_v1_platform_drafts__id__suggestions_get
+      security:
+      - adminSession: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Result_list_dict__'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/platform/suggestions/{id}:
+    get:
+      tags:
+      - 真实平台改写
+      summary: Job
+      operationId: job_api_v1_platform_suggestions__id__get
+      security:
+      - adminSession: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Result_dict_'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/platform/suggestions/{id}/apply:
+    post:
+      tags:
+      - 真实平台改写
+      summary: Adopt
+      operationId: adopt_api_v1_platform_suggestions__id__apply_post
+      security:
+      - adminSession: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Revision'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Result_DraftDetail_'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/illustrations/documents/{id}/plans:
+    post:
+      tags:
+      - 文章配图规划
+      summary: Create
+      operationId: create_api_v1_illustrations_documents__id__plans_post
+      security:
+      - adminSession: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PlanOrder'
+      responses:
+        '202':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Result_PlanView_'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    get:
+      tags:
+      - 文章配图规划
+      summary: History
+      operationId: history_api_v1_illustrations_documents__id__plans_get
+      security:
+      - adminSession: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Result_list_PlanView__'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/illustrations/plans/{id}:
+    get:
+      tags:
+      - 文章配图规划
+      summary: Job
+      operationId: job_api_v1_illustrations_plans__id__get
+      security:
+      - adminSession: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Result_PlanView_'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/images/covers/fonts:
+    get:
+      tags:
+      - 本地封面排版
+      summary: Font Catalog
+      operationId: font_catalog_api_v1_images_covers_fonts_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Result_list_CoverFont__'
+      security:
+      - adminSession: []
+  /api/v1/images/covers/{id}/preview:
+    post:
+      tags:
+      - 本地封面排版
+      summary: Preview
+      operationId: preview_api_v1_images_covers__id__preview_post
+      security:
+      - adminSession: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CoverDesign'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Result_CoverPreview_'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/images/covers/{id}/save:
+    post:
+      tags:
+      - 本地封面排版
+      summary: Create
+      operationId: create_api_v1_images_covers__id__save_post
+      security:
+      - adminSession: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CoverSave'
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Result_AssetView_'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /api/v1/platform/drafts/{id}/review-history:
     get:
       tags:
@@ -5282,6 +5653,2374 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: Service Unavailable
+  /api/v1/news/dashboard:
+    get:
+      tags:
+      - 新闻情报中心
+      summary: Overview
+      operationId: overview_api_v1_news_dashboard_get
+      security:
+      - adminSession: []
+      parameters:
+      - name: local_date
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+          title: Local Date
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Result_NewsDashboard_'
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not Found
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Conflict
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unprocessable Entity
+  /api/v1/news/hotlists/platforms:
+    get:
+      tags:
+      - 新闻情报中心
+      summary: Hotlist Platforms
+      description: Show the planned platform catalog without claiming unverified access.
+      operationId: hotlist_platforms_api_v1_news_hotlists_platforms_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Result_list_NewsHotlistPlatform__'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Not Found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Unprocessable Entity
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      security:
+      - adminSession: []
+  /api/v1/news/sources:
+    get:
+      tags:
+      - 新闻情报中心
+      summary: Sources
+      operationId: sources_api_v1_news_sources_get
+      security:
+      - adminSession: []
+      parameters:
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 100000
+          minimum: 1
+          default: 1
+          title: Page
+      - name: page_size
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 100
+          minimum: 1
+          default: 20
+          title: Page Size
+      - name: kind
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - enum:
+            - rss
+            - hotlist
+            - manual
+            type: string
+          - type: 'null'
+          title: Kind
+      - name: platform_key
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            pattern: ^[a-z][a-z0-9_-]{0,59}$
+          - type: 'null'
+          title: Platform Key
+      - name: enabled
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          title: Enabled
+      - name: verification_status
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - enum:
+            - unverified
+            - verified
+            type: string
+          - type: 'null'
+          title: Verification Status
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Result_NewsSourcePage_'
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not Found
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Conflict
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unprocessable Entity
+    post:
+      tags:
+      - 新闻情报中心
+      summary: Add Source
+      operationId: add_source_api_v1_news_sources_post
+      security:
+      - adminSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewsSourceCreate'
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Result_NewsSourceView_'
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not Found
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Conflict
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unprocessable Entity
+  /api/v1/news/sources/{source_id}/crawl:
+    post:
+      tags:
+      - 新闻情报中心
+      summary: Crawl Source
+      operationId: crawl_source_api_v1_news_sources__source_id__crawl_post
+      security:
+      - adminSession: []
+      parameters:
+      - name: source_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Source Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewsCrawlOrder'
+      responses:
+        '202':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Result_NewsTaskView_'
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not Found
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Conflict
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unprocessable Entity
+  /api/v1/news/sources/{source_id}/verify:
+    post:
+      tags:
+      - 新闻情报中心
+      summary: Verify Source
+      operationId: verify_source_api_v1_news_sources__source_id__verify_post
+      security:
+      - adminSession: []
+      parameters:
+      - name: source_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Source Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Result_NewsSourceView_'
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not Found
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Conflict
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unprocessable Entity
+  /api/v1/news/sources/{source_id}:
+    get:
+      tags:
+      - 新闻情报中心
+      summary: Source
+      operationId: source_api_v1_news_sources__source_id__get
+      security:
+      - adminSession: []
+      parameters:
+      - name: source_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Source Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Result_NewsSourceView_'
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not Found
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Conflict
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unprocessable Entity
+    patch:
+      tags:
+      - 新闻情报中心
+      summary: Edit Source
+      operationId: edit_source_api_v1_news_sources__source_id__patch
+      security:
+      - adminSession: []
+      parameters:
+      - name: source_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Source Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewsSourcePatch'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Result_NewsSourceView_'
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not Found
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Conflict
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unprocessable Entity
+    delete:
+      tags:
+      - 新闻情报中心
+      summary: Delete Source
+      operationId: delete_source_api_v1_news_sources__source_id__delete
+      security:
+      - adminSession: []
+      parameters:
+      - name: source_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Source Id
+      responses:
+        '204':
+          description: Successful Response
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not Found
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Conflict
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unprocessable Entity
+  /api/v1/news/sources/{source_id}/logs:
+    get:
+      tags:
+      - 新闻情报中心
+      summary: Source Logs
+      operationId: source_logs_api_v1_news_sources__source_id__logs_get
+      security:
+      - adminSession: []
+      parameters:
+      - name: source_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Source Id
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 100000
+          minimum: 1
+          default: 1
+          title: Page
+      - name: page_size
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 100
+          minimum: 1
+          default: 50
+          title: Page Size
+      - name: level
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - enum:
+            - info
+            - warning
+            - error
+            type: string
+          - type: 'null'
+          title: Level
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Result_NewsCrawlLogPage_'
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not Found
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Conflict
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unprocessable Entity
+  /api/v1/news/items:
+    get:
+      tags:
+      - 新闻情报中心
+      summary: Items
+      operationId: items_api_v1_news_items_get
+      security:
+      - adminSession: []
+      parameters:
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 100000
+          minimum: 1
+          default: 1
+          title: Page
+      - name: page_size
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 100
+          minimum: 1
+          default: 20
+          title: Page Size
+      - name: source_id
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Source Id
+      - name: q
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            maxLength: 300
+          - type: 'null'
+          title: Q
+      - name: favorite
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          title: Favorite
+      - name: category
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            minLength: 1
+            maxLength: 80
+          - type: 'null'
+          title: Category
+      - name: tag
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            minLength: 1
+            maxLength: 80
+          - type: 'null'
+          title: Tag
+      - name: seen_after
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Seen After
+      - name: seen_before
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Seen Before
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Result_NewsItemPage_'
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not Found
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Conflict
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unprocessable Entity
+  /api/v1/news/items/{item_id}:
+    get:
+      tags:
+      - 新闻情报中心
+      summary: Item
+      operationId: item_api_v1_news_items__item_id__get
+      security:
+      - adminSession: []
+      parameters:
+      - name: item_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Item Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Result_NewsItemView_'
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not Found
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Conflict
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unprocessable Entity
+    patch:
+      tags:
+      - 新闻情报中心
+      summary: Edit Item
+      operationId: edit_item_api_v1_news_items__item_id__patch
+      security:
+      - adminSession: []
+      parameters:
+      - name: item_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Item Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewsItemPatch'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Result_NewsItemView_'
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not Found
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Conflict
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unprocessable Entity
+  /api/v1/news/items/{item_id}/content:
+    get:
+      tags:
+      - 新闻情报中心
+      summary: Item Content
+      operationId: item_content_api_v1_news_items__item_id__content_get
+      security:
+      - adminSession: []
+      parameters:
+      - name: item_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Item Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Result_ContentView_'
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not Found
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Conflict
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unprocessable Entity
+    delete:
+      tags:
+      - 新闻情报中心
+      summary: Clear Content
+      operationId: clear_content_api_v1_news_items__item_id__content_delete
+      security:
+      - adminSession: []
+      parameters:
+      - name: item_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Item Id
+      responses:
+        '204':
+          description: Successful Response
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not Found
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Conflict
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unprocessable Entity
+  /api/v1/news/items/{item_id}/extract:
+    post:
+      tags:
+      - 新闻情报中心
+      summary: Extract Content
+      operationId: extract_content_api_v1_news_items__item_id__extract_post
+      security:
+      - adminSession: []
+      parameters:
+      - name: item_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Item Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ContentOrder'
+      responses:
+        '202':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Result_ContentJobView_'
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not Found
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Conflict
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unprocessable Entity
+  /api/v1/news/content-jobs:
+    get:
+      tags:
+      - 新闻情报中心
+      summary: Content Jobs
+      operationId: content_jobs_api_v1_news_content_jobs_get
+      security:
+      - adminSession: []
+      parameters:
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 100000
+          minimum: 1
+          default: 1
+          title: Page
+      - name: page_size
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 100
+          minimum: 1
+          default: 20
+          title: Page Size
+      - name: item_id
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Item Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Result_ContentJobPage_'
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not Found
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Conflict
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unprocessable Entity
+  /api/v1/news/content-jobs/{job_id}:
+    get:
+      tags:
+      - 新闻情报中心
+      summary: Content Job
+      operationId: content_job_api_v1_news_content_jobs__job_id__get
+      security:
+      - adminSession: []
+      parameters:
+      - name: job_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Job Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Result_ContentJobView_'
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not Found
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Conflict
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unprocessable Entity
+  /api/v1/news/tasks:
+    get:
+      tags:
+      - 新闻情报中心
+      summary: Tasks
+      operationId: tasks_api_v1_news_tasks_get
+      security:
+      - adminSession: []
+      parameters:
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 100000
+          minimum: 1
+          default: 1
+          title: Page
+      - name: page_size
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 100
+          minimum: 1
+          default: 20
+          title: Page Size
+      - name: source_id
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Source Id
+      - name: status
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - enum:
+            - queued
+            - running
+            - succeeded
+            - partial
+            - failed
+            - cancelled
+            - unknown
+            type: string
+          - type: 'null'
+          title: Status
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Result_NewsTaskPage_'
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not Found
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Conflict
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unprocessable Entity
+  /api/v1/news/tasks/{task_id}/logs:
+    get:
+      tags:
+      - 新闻情报中心
+      summary: Task Logs
+      operationId: task_logs_api_v1_news_tasks__task_id__logs_get
+      security:
+      - adminSession: []
+      parameters:
+      - name: task_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Task Id
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 100000
+          minimum: 1
+          default: 1
+          title: Page
+      - name: page_size
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 100
+          minimum: 1
+          default: 50
+          title: Page Size
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Result_NewsCrawlLogPage_'
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not Found
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Conflict
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unprocessable Entity
+  /api/v1/news/tasks/{task_id}:
+    get:
+      tags:
+      - 新闻情报中心
+      summary: Task Detail
+      operationId: task_detail_api_v1_news_tasks__task_id__get
+      security:
+      - adminSession: []
+      parameters:
+      - name: task_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Task Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Result_NewsTaskView_'
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not Found
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Conflict
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unprocessable Entity
+  /api/v1/news/tasks/{task_id}/retry:
+    post:
+      tags:
+      - 新闻情报中心
+      summary: Retry Task
+      operationId: retry_task_api_v1_news_tasks__task_id__retry_post
+      security:
+      - adminSession: []
+      parameters:
+      - name: task_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Task Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewsCrawlOrder'
+      responses:
+        '202':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Result_NewsTaskView_'
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not Found
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Conflict
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unprocessable Entity
+  /api/v1/news/hot-snapshots:
+    get:
+      tags:
+      - 新闻情报中心
+      summary: Hot Snapshots
+      operationId: hot_snapshots_api_v1_news_hot_snapshots_get
+      security:
+      - adminSession: []
+      parameters:
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 100000
+          minimum: 1
+          default: 1
+          title: Page
+      - name: page_size
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 100
+          minimum: 1
+          default: 50
+          title: Page Size
+      - name: source_id
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Source Id
+      - name: platform_key
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            pattern: ^[a-z][a-z0-9_-]{0,59}$
+          - type: 'null'
+          title: Platform Key
+      - name: list_key
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            minLength: 1
+            maxLength: 100
+          - type: 'null'
+          title: List Key
+      - name: q
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            maxLength: 300
+          - type: 'null'
+          title: Q
+      - name: captured_after
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Captured After
+      - name: captured_before
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Captured Before
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Result_NewsHotSnapshotPage_'
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not Found
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Conflict
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unprocessable Entity
+  /api/v1/news/analyses:
+    post:
+      tags:
+      - 新闻分析与选题
+      summary: Analyze
+      operationId: analyze_api_v1_news_analyses_post
+      security:
+      - adminSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AnalysisOrder'
+      responses:
+        '202':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Result_AnalysisView_'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    get:
+      tags:
+      - 新闻分析与选题
+      summary: Analyses
+      operationId: analyses_api_v1_news_analyses_get
+      security:
+      - adminSession: []
+      parameters:
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 100000
+          minimum: 1
+          default: 1
+          title: Page
+      - name: page_size
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 100
+          minimum: 1
+          default: 20
+          title: Page Size
+      - name: kind
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - enum:
+            - analysis
+            - topics
+            - daily
+            type: string
+          - type: 'null'
+          title: Kind
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Result_Page_AnalysisView__'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/news/analyses/{analysis_id}:
+    get:
+      tags:
+      - 新闻分析与选题
+      summary: Analysis
+      operationId: analysis_api_v1_news_analyses__analysis_id__get
+      security:
+      - adminSession: []
+      parameters:
+      - name: analysis_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Analysis Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Result_AnalysisView_'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/news/analyses/{analysis_id}/topics:
+    post:
+      tags:
+      - 新闻分析与选题
+      summary: Accept Topics
+      operationId: accept_topics_api_v1_news_analyses__analysis_id__topics_post
+      security:
+      - adminSession: []
+      parameters:
+      - name: analysis_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Analysis Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TopicDraft'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Result_bool_'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/news/reports:
+    get:
+      tags:
+      - 新闻分析与选题
+      summary: Reports
+      operationId: reports_api_v1_news_reports_get
+      security:
+      - adminSession: []
+      parameters:
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 100000
+          minimum: 1
+          default: 1
+          title: Page
+      - name: page_size
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 100
+          minimum: 1
+          default: 20
+          title: Page Size
+      - name: report_date
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+          title: Report Date
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Result_Page_dict__'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/news/analyses/{analysis_id}/events:
+    post:
+      tags:
+      - 新闻分析与选题
+      summary: Accept Event Group
+      operationId: accept_event_group_api_v1_news_analyses__analysis_id__events_post
+      security:
+      - adminSession: []
+      parameters:
+      - name: analysis_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Analysis Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EventGroupAdoption'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Result_dict_'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/news/items/{item_id}/labels:
+    get:
+      tags:
+      - 新闻分析与选题
+      summary: Labels
+      operationId: labels_api_v1_news_items__item_id__labels_get
+      security:
+      - adminSession: []
+      parameters:
+      - name: item_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Item Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Result_dict_'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    put:
+      tags:
+      - 新闻分析与选题
+      summary: Save Labels
+      operationId: save_labels_api_v1_news_items__item_id__labels_put
+      security:
+      - adminSession: []
+      parameters:
+      - name: item_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Item Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ItemLabels'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Result_dict_'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/news/items/{item_id}/related:
+    get:
+      tags:
+      - 新闻分析与选题
+      summary: Related
+      operationId: related_api_v1_news_items__item_id__related_get
+      security:
+      - adminSession: []
+      parameters:
+      - name: item_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Item Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Result_dict_'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/news/events:
+    get:
+      tags:
+      - 新闻分析与选题
+      summary: Events
+      operationId: events_api_v1_news_events_get
+      security:
+      - adminSession: []
+      parameters:
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 100000
+          minimum: 1
+          default: 1
+          title: Page
+      - name: page_size
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 100
+          minimum: 1
+          default: 20
+          title: Page Size
+      - name: q
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            maxLength: 300
+          - type: 'null'
+          title: Q
+      - name: status
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - enum:
+            - active
+            - archived
+            - merged
+            type: string
+          - type: 'null'
+          title: Status
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Result_Page_dict__'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    post:
+      tags:
+      - 新闻分析与选题
+      summary: New Event
+      operationId: new_event_api_v1_news_events_post
+      security:
+      - adminSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EventNew'
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Result_dict_'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/news/events/{event_id}:
+    get:
+      tags:
+      - 新闻分析与选题
+      summary: Event
+      operationId: event_api_v1_news_events__event_id__get
+      security:
+      - adminSession: []
+      parameters:
+      - name: event_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Event Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Result_dict_'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    put:
+      tags:
+      - 新闻分析与选题
+      summary: Update Event
+      operationId: update_event_api_v1_news_events__event_id__put
+      security:
+      - adminSession: []
+      parameters:
+      - name: event_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Event Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EventEdit'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Result_dict_'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/news/events/{event_id}/changes:
+    get:
+      tags:
+      - 新闻分析与选题
+      summary: Event Changes
+      operationId: event_changes_api_v1_news_events__event_id__changes_get
+      security:
+      - adminSession: []
+      parameters:
+      - name: event_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Event Id
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 100000
+          minimum: 1
+          default: 1
+          title: Page
+      - name: page_size
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 100
+          minimum: 1
+          default: 20
+          title: Page Size
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Result_Page_dict__'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/news/events/{event_id}/items:
+    post:
+      tags:
+      - 新闻分析与选题
+      summary: Update Event Items
+      operationId: update_event_items_api_v1_news_events__event_id__items_post
+      security:
+      - adminSession: []
+      parameters:
+      - name: event_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Event Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EventItems'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Result_dict_'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/news/events/{event_id}/merge:
+    post:
+      tags:
+      - 新闻分析与选题
+      summary: Merge
+      operationId: merge_api_v1_news_events__event_id__merge_post
+      security:
+      - adminSession: []
+      parameters:
+      - name: event_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Event Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EventMerge'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Result_dict_'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/news/events/{event_id}/split:
+    post:
+      tags:
+      - 新闻分析与选题
+      summary: Split
+      operationId: split_api_v1_news_events__event_id__split_post
+      security:
+      - adminSession: []
+      parameters:
+      - name: event_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Event Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EventSplit'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Result_dict_'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/news/topics:
+    get:
+      tags:
+      - 新闻分析与选题
+      summary: Topics
+      operationId: topics_api_v1_news_topics_get
+      security:
+      - adminSession: []
+      parameters:
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 100000
+          minimum: 1
+          default: 1
+          title: Page
+      - name: page_size
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 100
+          minimum: 1
+          default: 20
+          title: Page Size
+      - name: q
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            maxLength: 300
+          - type: 'null'
+          title: Q
+      - name: favorite
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          title: Favorite
+      - name: status
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - enum:
+            - inbox
+            - selected
+            - rejected
+            - drafted
+            type: string
+          - type: 'null'
+          title: Status
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Result_Page_dict__'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    post:
+      tags:
+      - 新闻分析与选题
+      summary: New Topic
+      operationId: new_topic_api_v1_news_topics_post
+      security:
+      - adminSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TopicNew'
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Result_dict_'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/news/topics/{topic_id}:
+    get:
+      tags:
+      - 新闻分析与选题
+      summary: Topic
+      operationId: topic_api_v1_news_topics__topic_id__get
+      security:
+      - adminSession: []
+      parameters:
+      - name: topic_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Topic Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Result_dict_'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    put:
+      tags:
+      - 新闻分析与选题
+      summary: Update Topic
+      operationId: update_topic_api_v1_news_topics__topic_id__put
+      security:
+      - adminSession: []
+      parameters:
+      - name: topic_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Topic Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TopicEdit'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Result_dict_'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/news/topics/{topic_id}/draft:
+    post:
+      tags:
+      - 新闻分析与选题
+      summary: Draft
+      operationId: draft_api_v1_news_topics__topic_id__draft_post
+      security:
+      - adminSession: []
+      parameters:
+      - name: topic_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Topic Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TopicDraft'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Result_dict_'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/news/documents/{document_id}/references:
+    get:
+      tags:
+      - 新闻分析与选题
+      summary: Document References
+      operationId: document_references_api_v1_news_documents__document_id__references_get
+      security:
+      - adminSession: []
+      parameters:
+      - name: document_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Document Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Result_list_dict__'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
 components:
   schemas:
     Adapt:
@@ -5329,6 +8068,183 @@ components:
       - id
       - username
       title: Admin
+    AnalysisOrder:
+      properties:
+        request_id:
+          type: string
+          format: uuid
+          title: Request Id
+        kind:
+          type: string
+          enum:
+          - analysis
+          - daily
+          - topics
+          title: Kind
+          default: analysis
+        item_ids:
+          items:
+            type: string
+            format: uuid
+          type: array
+          maxItems: 20
+          title: Item Ids
+        event_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Event Id
+        report_date:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+          title: Report Date
+        model_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Model Id
+        charge_confirmed:
+          type: boolean
+          title: Charge Confirmed
+          default: false
+        sharing_confirmed:
+          type: boolean
+          title: Sharing Confirmed
+          default: false
+      additionalProperties: false
+      type: object
+      required:
+      - request_id
+      title: AnalysisOrder
+    AnalysisView:
+      properties:
+        id:
+          type: string
+          format: uuid
+          title: Id
+        kind:
+          type: string
+          enum:
+          - analysis
+          - daily
+          - topics
+          title: Kind
+        status:
+          type: string
+          title: Status
+        provider_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Provider Id
+        provider_name:
+          type: string
+          title: Provider Name
+        model:
+          type: string
+          title: Model
+        prompt_version:
+          type: integer
+          title: Prompt Version
+        schema_hash:
+          type: string
+          title: Schema Hash
+        input_hash:
+          type: string
+          title: Input Hash
+        references:
+          items:
+            additionalProperties: true
+            type: object
+          type: array
+          title: References
+        result:
+          anyOf:
+          - additionalProperties: true
+            type: object
+          - type: 'null'
+          title: Result
+        applied_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Applied At
+        generated_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Generated At
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+        safe_error_code:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Safe Error Code
+        input_tokens:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Input Tokens
+        output_tokens:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Output Tokens
+        input_count:
+          type: integer
+          title: Input Count
+        available_count:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Available Count
+        report_date:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+          title: Report Date
+        adopted_event_groups:
+          additionalProperties:
+            type: string
+            format: uuid
+          type: object
+          title: Adopted Event Groups
+      additionalProperties: false
+      type: object
+      required:
+      - id
+      - kind
+      - status
+      - provider_id
+      - provider_name
+      - model
+      - prompt_version
+      - schema_hash
+      - input_hash
+      - references
+      - result
+      - applied_at
+      - generated_at
+      - created_at
+      - safe_error_code
+      - input_tokens
+      - output_tokens
+      - input_count
+      - available_count
+      - report_date
+      - adopted_event_groups
+      title: AnalysisView
     AssetDetails:
       properties:
         id:
@@ -5708,16 +8624,9 @@ components:
         image_sizes:
           items:
             type: string
-            enum:
-            - 256x256
-            - 512x512
-            - 1024x1024
-            - 768x512
-            - 512x768
-            - 1024x576
-            - 576x1024
+            pattern: ^(auto|[1-9][0-9]{1,4}x[1-9][0-9]{1,4})$
           type: array
-          maxItems: 7
+          maxItems: 20
           title: Image Sizes
         max_images:
           type: integer
@@ -5725,9 +8634,542 @@ components:
           minimum: 1.0
           title: Max Images
           default: 1
+        image_protocol:
+          anyOf:
+          - type: string
+            enum:
+            - images-b64
+            - images-native
+          - type: 'null'
+          title: Image Protocol
+        image_qualities:
+          items:
+            type: string
+            pattern: ^[a-zA-Z0-9_-]{1,32}$
+          type: array
+          maxItems: 12
+          title: Image Qualities
+        image_formats:
+          items:
+            type: string
+            enum:
+            - png
+            - jpeg
+            - webp
+          type: array
+          maxItems: 3
+          title: Image Formats
       additionalProperties: false
       type: object
       title: Capabilities
+    ComparisonBlock:
+      properties:
+        id:
+          type: integer
+          title: Id
+        kind:
+          type: string
+          enum:
+          - equal
+          - replace
+          - insert
+          - delete
+          title: Kind
+        before_line:
+          type: integer
+          title: Before Line
+        after_line:
+          type: integer
+          title: After Line
+        before:
+          type: string
+          title: Before
+        after:
+          type: string
+          title: After
+      additionalProperties: false
+      type: object
+      required:
+      - id
+      - kind
+      - before_line
+      - after_line
+      - before
+      - after
+      title: ComparisonBlock
+    ComparisonVersion:
+      properties:
+        version:
+          type: integer
+          title: Version
+        title:
+          type: string
+          title: Title
+        summary:
+          type: string
+          title: Summary
+        tags:
+          items:
+            type: string
+          type: array
+          title: Tags
+        status:
+          type: string
+          title: Status
+      additionalProperties: false
+      type: object
+      required:
+      - version
+      - title
+      - summary
+      - tags
+      - status
+      title: ComparisonVersion
+    ContentExtractionAttempt:
+      properties:
+        engine:
+          type: string
+          enum:
+          - trafilatura
+          - newspaper4k
+          title: Engine
+        version:
+          type: string
+          title: Version
+        attempted_at:
+          type: string
+          format: date-time
+          title: Attempted At
+        status:
+          type: string
+          enum:
+          - success
+          - failed
+          title: Status
+        safe_error_code:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Safe Error Code
+        job_attempt:
+          type: integer
+          maximum: 3.0
+          minimum: 1.0
+          title: Job Attempt
+      additionalProperties: false
+      type: object
+      required:
+      - engine
+      - version
+      - attempted_at
+      - status
+      - job_attempt
+      title: ContentExtractionAttempt
+    ContentJobPage:
+      properties:
+        page:
+          type: integer
+          minimum: 1.0
+          title: Page
+          default: 1
+        page_size:
+          type: integer
+          maximum: 100.0
+          minimum: 1.0
+          title: Page Size
+          default: 20
+        items:
+          items:
+            $ref: '#/components/schemas/ContentJobView'
+          type: array
+          title: Items
+        total:
+          type: integer
+          minimum: 0.0
+          title: Total
+      additionalProperties: false
+      type: object
+      required:
+      - items
+      - total
+      title: ContentJobPage
+    ContentJobView:
+      properties:
+        id:
+          type: string
+          format: uuid
+          title: Id
+        news_item_id:
+          type: string
+          format: uuid
+          title: News Item Id
+        status:
+          type: string
+          title: Status
+        attempts:
+          type: integer
+          title: Attempts
+        safe_error_code:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Safe Error Code
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+        updated_at:
+          type: string
+          format: date-time
+          title: Updated At
+        run_after:
+          type: string
+          format: date-time
+          title: Run After
+        rights_basis_url:
+          type: string
+          title: Rights Basis Url
+        rights_note:
+          type: string
+          title: Rights Note
+        rights_confirmed_at:
+          type: string
+          format: date-time
+          title: Rights Confirmed At
+        retention_expires_at:
+          type: string
+          format: date-time
+          title: Retention Expires At
+        last_attempt_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Last Attempt At
+        trafilatura_version:
+          type: string
+          title: Trafilatura Version
+        newspaper4k_version:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Newspaper4K Version
+        pipeline_version:
+          type: string
+          title: Pipeline Version
+        extraction_attempts:
+          items:
+            $ref: '#/components/schemas/ContentExtractionAttempt'
+          type: array
+          title: Extraction Attempts
+      additionalProperties: false
+      type: object
+      required:
+      - id
+      - news_item_id
+      - status
+      - attempts
+      - safe_error_code
+      - created_at
+      - updated_at
+      - run_after
+      - rights_basis_url
+      - rights_note
+      - rights_confirmed_at
+      - retention_expires_at
+      - last_attempt_at
+      - trafilatura_version
+      - pipeline_version
+      title: ContentJobView
+    ContentOrder:
+      properties:
+        request_id:
+          type: string
+          format: uuid
+          title: Request Id
+        rights_confirmed:
+          type: boolean
+          const: true
+          title: Rights Confirmed
+        rights_basis_url:
+          type: string
+          maxLength: 2048
+          minLength: 1
+          title: Rights Basis Url
+        rights_note:
+          type: string
+          maxLength: 500
+          minLength: 1
+          title: Rights Note
+        retention_days:
+          type: integer
+          maximum: 30.0
+          minimum: 1.0
+          title: Retention Days
+          default: 7
+      additionalProperties: false
+      type: object
+      required:
+      - request_id
+      - rights_confirmed
+      - rights_basis_url
+      - rights_note
+      title: ContentOrder
+    ContentView:
+      properties:
+        news_item_id:
+          type: string
+          format: uuid
+          title: News Item Id
+        extraction_status:
+          type: string
+          title: Extraction Status
+        body_text:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Body Text
+        body_hash:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Body Hash
+        byte_count:
+          type: integer
+          title: Byte Count
+        char_count:
+          type: integer
+          title: Char Count
+        engine:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Engine
+        engine_version:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Engine Version
+        extracted_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Extracted At
+        safe_error_code:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Safe Error Code
+        rights_status:
+          type: string
+          title: Rights Status
+        retention_expires_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Retention Expires At
+      additionalProperties: false
+      type: object
+      required:
+      - news_item_id
+      - extraction_status
+      - body_text
+      - body_hash
+      - byte_count
+      - char_count
+      - engine
+      - engine_version
+      - extracted_at
+      - safe_error_code
+      - rights_status
+      - retention_expires_at
+      title: ContentView
+    CoverDesign:
+      properties:
+        title:
+          type: string
+          maxLength: 120
+          minLength: 1
+          title: Title
+        subtitle:
+          type: string
+          maxLength: 180
+          title: Subtitle
+          default: ''
+        size:
+          type: string
+          enum:
+          - 1200x630
+          - 1080x1080
+          - 1080x1440
+          - 1920x1080
+          title: Size
+          default: 1200x630
+        font:
+          type: string
+          enum:
+          - sans
+          - serif
+          title: Font
+          default: sans
+        title_size:
+          type: integer
+          maximum: 160.0
+          minimum: 16.0
+          title: Title Size
+          default: 72
+        subtitle_size:
+          type: integer
+          maximum: 80.0
+          minimum: 12.0
+          title: Subtitle Size
+          default: 32
+        margin:
+          type: integer
+          maximum: 160.0
+          minimum: 24.0
+          title: Margin
+          default: 64
+        spacing:
+          type: integer
+          maximum: 40.0
+          minimum: 0.0
+          title: Spacing
+          default: 12
+        position:
+          type: string
+          enum:
+          - top
+          - center
+          - bottom
+          title: Position
+          default: bottom
+        align:
+          type: string
+          enum:
+          - left
+          - center
+          title: Align
+          default: left
+        fit:
+          type: string
+          enum:
+          - cover
+          - contain
+          title: Fit
+          default: cover
+        text_color:
+          type: string
+          pattern: ^#[0-9a-fA-F]{6}$
+          title: Text Color
+          default: '#ffffff'
+        background_color:
+          type: string
+          pattern: ^#[0-9a-fA-F]{6}$
+          title: Background Color
+          default: '#172d27'
+        panel_color:
+          type: string
+          pattern: ^#[0-9a-fA-F]{6}$
+          title: Panel Color
+          default: '#000000'
+        panel_opacity:
+          type: integer
+          maximum: 90.0
+          minimum: 0.0
+          title: Panel Opacity
+          default: 60
+        output_format:
+          type: string
+          enum:
+          - png
+          - jpeg
+          title: Output Format
+          default: png
+      additionalProperties: false
+      type: object
+      required:
+      - title
+      title: CoverDesign
+    CoverFont:
+      properties:
+        id:
+          type: string
+          title: Id
+        name:
+          type: string
+          title: Name
+        ready:
+          type: boolean
+          title: Ready
+        reason:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Reason
+      additionalProperties: false
+      type: object
+      required:
+      - id
+      - name
+      - ready
+      title: CoverFont
+    CoverPreview:
+      properties:
+        image_base64:
+          type: string
+          title: Image Base64
+        mime_type:
+          type: string
+          title: Mime Type
+        sha256:
+          type: string
+          title: Sha256
+        source_sha256:
+          type: string
+          title: Source Sha256
+        width:
+          type: integer
+          title: Width
+        height:
+          type: integer
+          title: Height
+        layout:
+          additionalProperties: true
+          type: object
+          title: Layout
+      additionalProperties: false
+      type: object
+      required:
+      - image_base64
+      - mime_type
+      - sha256
+      - source_sha256
+      - width
+      - height
+      - layout
+      title: CoverPreview
+    CoverSave:
+      properties:
+        request_id:
+          type: string
+          format: uuid
+          title: Request Id
+        design:
+          $ref: '#/components/schemas/CoverDesign'
+        preview_sha256:
+          type: string
+          pattern: ^[0-9a-f]{64}$
+          title: Preview Sha256
+      additionalProperties: false
+      type: object
+      required:
+      - request_id
+      - design
+      - preview_sha256
+      title: CoverSave
     Credentials:
       properties:
         username:
@@ -6244,6 +9686,151 @@ components:
       required:
       - error
       title: ErrorResponse
+    EventEdit:
+      properties:
+        base_version:
+          type: integer
+          minimum: 1.0
+          title: Base Version
+        title:
+          type: string
+          maxLength: 300
+          minLength: 1
+          title: Title
+        summary:
+          type: string
+          maxLength: 4000
+          title: Summary
+          default: ''
+        status:
+          type: string
+          enum:
+          - active
+          - archived
+          title: Status
+          default: active
+      additionalProperties: false
+      type: object
+      required:
+      - base_version
+      - title
+      title: EventEdit
+    EventGroupAdoption:
+      properties:
+        group_index:
+          type: integer
+          maximum: 9.0
+          minimum: 0.0
+          title: Group Index
+        review_confirmed:
+          type: boolean
+          title: Review Confirmed
+          default: false
+      additionalProperties: false
+      type: object
+      required:
+      - group_index
+      title: EventGroupAdoption
+    EventItems:
+      properties:
+        base_version:
+          type: integer
+          minimum: 1.0
+          title: Base Version
+        item_ids:
+          items:
+            type: string
+            format: uuid
+          type: array
+          maxItems: 100
+          minItems: 1
+          title: Item Ids
+        action:
+          type: string
+          enum:
+          - add
+          - remove
+          title: Action
+      additionalProperties: false
+      type: object
+      required:
+      - base_version
+      - item_ids
+      - action
+      title: EventItems
+    EventMerge:
+      properties:
+        base_version:
+          type: integer
+          minimum: 1.0
+          title: Base Version
+        other_id:
+          type: string
+          format: uuid
+          title: Other Id
+        other_version:
+          type: integer
+          minimum: 1.0
+          title: Other Version
+      additionalProperties: false
+      type: object
+      required:
+      - base_version
+      - other_id
+      - other_version
+      title: EventMerge
+    EventNew:
+      properties:
+        title:
+          type: string
+          maxLength: 300
+          minLength: 1
+          title: Title
+        summary:
+          type: string
+          maxLength: 4000
+          title: Summary
+          default: ''
+        item_ids:
+          items:
+            type: string
+            format: uuid
+          type: array
+          maxItems: 100
+          minItems: 1
+          title: Item Ids
+      additionalProperties: false
+      type: object
+      required:
+      - title
+      - item_ids
+      title: EventNew
+    EventSplit:
+      properties:
+        base_version:
+          type: integer
+          minimum: 1.0
+          title: Base Version
+        title:
+          type: string
+          maxLength: 300
+          minLength: 1
+          title: Title
+        item_ids:
+          items:
+            type: string
+            format: uuid
+          type: array
+          maxItems: 99
+          minItems: 1
+          title: Item Ids
+      additionalProperties: false
+      type: object
+      required:
+      - base_version
+      - title
+      - item_ids
+      title: EventSplit
     EventView:
       properties:
         id:
@@ -6546,6 +10133,51 @@ components:
             format: uuid
           - type: 'null'
           title: Parent Id
+        mode:
+          type: string
+          enum:
+          - mock
+          - provider
+          title: Mode
+          default: mock
+        request_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Request Id
+        charge_confirmed:
+          type: boolean
+          title: Charge Confirmed
+          default: false
+        quality:
+          anyOf:
+          - type: string
+            maxLength: 32
+          - type: 'null'
+          title: Quality
+        output_format:
+          anyOf:
+          - type: string
+            enum:
+            - png
+            - jpeg
+            - webp
+          - type: 'null'
+          title: Output Format
+        plan_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Plan Id
+        plan_item:
+          anyOf:
+          - type: integer
+            maximum: 5.0
+            minimum: 0.0
+          - type: 'null'
+          title: Plan Item
       additionalProperties: false
       type: object
       required:
@@ -6585,6 +10217,30 @@ components:
         default:
           type: boolean
           title: Default
+        image_protocol:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Image Protocol
+        qualities:
+          items:
+            type: string
+          type: array
+          title: Qualities
+        formats:
+          items:
+            type: string
+          type: array
+          title: Formats
+        ready:
+          type: boolean
+          title: Ready
+          default: false
+        unavailable_reason:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Unavailable Reason
       additionalProperties: false
       type: object
       required:
@@ -6621,7 +10277,9 @@ components:
           title: Updated At
         mode:
           type: string
-          const: mock
+          enum:
+          - mock
+          - provider
           title: Mode
         params:
           $ref: '#/components/schemas/ImageOrder'
@@ -6639,6 +10297,36 @@ components:
             format: uuid
           type: array
           title: Assets
+        items:
+          items:
+            additionalProperties: true
+            type: object
+          type: array
+          title: Items
+        input_tokens:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Input Tokens
+        output_tokens:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Output Tokens
+        total_tokens:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Total Tokens
+        can_recover:
+          type: boolean
+          title: Can Recover
+          default: false
+        phase:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Phase
       additionalProperties: false
       type: object
       required:
@@ -6750,6 +10438,32 @@ components:
       - more
       - entries
       title: Inventory
+    ItemLabels:
+      properties:
+        input_hash:
+          type: string
+          pattern: ^[0-9a-f]{64}$
+          title: Input Hash
+        category:
+          type: string
+          maxLength: 80
+          minLength: 1
+          title: Category
+        tags:
+          items:
+            type: string
+            maxLength: 80
+            minLength: 1
+          type: array
+          maxItems: 20
+          title: Tags
+      additionalProperties: false
+      type: object
+      required:
+      - input_hash
+      - category
+      - tags
+      title: ItemLabels
     Job:
       properties:
         id:
@@ -7313,6 +11027,975 @@ components:
       - created_at
       - updated_at
       title: ModelView
+    NewsActivityDay:
+      properties:
+        local_date:
+          type: string
+          format: date
+          title: Local Date
+        news_count:
+          type: integer
+          title: News Count
+        snapshot_count:
+          type: integer
+          title: Snapshot Count
+      additionalProperties: false
+      type: object
+      required:
+      - local_date
+      - news_count
+      - snapshot_count
+      title: NewsActivityDay
+    NewsCrawlLogPage:
+      properties:
+        page:
+          type: integer
+          minimum: 1.0
+          title: Page
+          default: 1
+        page_size:
+          type: integer
+          maximum: 100.0
+          minimum: 1.0
+          title: Page Size
+          default: 20
+        items:
+          items:
+            $ref: '#/components/schemas/NewsCrawlLogView'
+          type: array
+          title: Items
+        total:
+          type: integer
+          minimum: 0.0
+          title: Total
+      additionalProperties: false
+      type: object
+      required:
+      - items
+      - total
+      title: NewsCrawlLogPage
+    NewsCrawlLogView:
+      properties:
+        id:
+          type: string
+          format: uuid
+          title: Id
+        task_id:
+          type: string
+          format: uuid
+          title: Task Id
+        source_id:
+          type: string
+          format: uuid
+          title: Source Id
+        level:
+          type: string
+          enum:
+          - info
+          - warning
+          - error
+          title: Level
+        phase:
+          type: string
+          title: Phase
+        safe_error_code:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Safe Error Code
+        safe_message:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Safe Message
+        redacted_host:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Redacted Host
+        http_status:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Http Status
+        elapsed_ms:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Elapsed Ms
+        safe_metadata:
+          additionalProperties: true
+          type: object
+          title: Safe Metadata
+        occurred_at:
+          type: string
+          format: date-time
+          title: Occurred At
+      additionalProperties: false
+      type: object
+      required:
+      - id
+      - task_id
+      - source_id
+      - level
+      - phase
+      - safe_error_code
+      - safe_message
+      - redacted_host
+      - http_status
+      - elapsed_ms
+      - safe_metadata
+      - occurred_at
+      title: NewsCrawlLogView
+    NewsCrawlOrder:
+      properties:
+        request_id:
+          type: string
+          format: uuid
+          title: Request Id
+      additionalProperties: false
+      type: object
+      required:
+      - request_id
+      title: NewsCrawlOrder
+    NewsDashboard:
+      properties:
+        local_date:
+          type: string
+          format: date
+          title: Local Date
+        timezone:
+          type: string
+          title: Timezone
+        today_news_count:
+          type: integer
+          title: Today News Count
+        today_hot_snapshot_count:
+          type: integer
+          title: Today Hot Snapshot Count
+        source_count:
+          type: integer
+          title: Source Count
+        enabled_source_count:
+          type: integer
+          title: Enabled Source Count
+        task_counts:
+          additionalProperties:
+            type: integer
+          type: object
+          title: Task Counts
+        latest_items:
+          items:
+            $ref: '#/components/schemas/NewsItemView'
+          type: array
+          title: Latest Items
+        latest_tasks:
+          items:
+            $ref: '#/components/schemas/NewsTaskView'
+          type: array
+          title: Latest Tasks
+        source_counts:
+          items:
+            $ref: '#/components/schemas/NewsSourceCount'
+          type: array
+          title: Source Counts
+        activity_series:
+          items:
+            $ref: '#/components/schemas/NewsActivityDay'
+          type: array
+          title: Activity Series
+      additionalProperties: false
+      type: object
+      required:
+      - local_date
+      - timezone
+      - today_news_count
+      - today_hot_snapshot_count
+      - source_count
+      - enabled_source_count
+      - task_counts
+      - latest_items
+      - latest_tasks
+      - source_counts
+      - activity_series
+      title: NewsDashboard
+    NewsHotSnapshotPage:
+      properties:
+        page:
+          type: integer
+          minimum: 1.0
+          title: Page
+          default: 1
+        page_size:
+          type: integer
+          maximum: 100.0
+          minimum: 1.0
+          title: Page Size
+          default: 20
+        items:
+          items:
+            $ref: '#/components/schemas/NewsHotSnapshotView'
+          type: array
+          title: Items
+        total:
+          type: integer
+          minimum: 0.0
+          title: Total
+      additionalProperties: false
+      type: object
+      required:
+      - items
+      - total
+      title: NewsHotSnapshotPage
+    NewsHotSnapshotView:
+      properties:
+        id:
+          type: string
+          format: uuid
+          title: Id
+        source_id:
+          type: string
+          format: uuid
+          title: Source Id
+        crawl_task_id:
+          type: string
+          format: uuid
+          title: Crawl Task Id
+        news_item_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: News Item Id
+        list_key:
+          type: string
+          title: List Key
+        rank:
+          type: integer
+          title: Rank
+        title_snapshot:
+          type: string
+          title: Title Snapshot
+        url_snapshot:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Url Snapshot
+        heat_value:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Heat Value
+        heat_unit:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Heat Unit
+        captured_at:
+          type: string
+          format: date-time
+          title: Captured At
+        previous_rank:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Previous Rank
+        rank_change:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Rank Change
+        heat_change:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Heat Change
+        comparison_captured_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Comparison Captured At
+        is_new:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          title: Is New
+      additionalProperties: false
+      type: object
+      required:
+      - id
+      - source_id
+      - crawl_task_id
+      - news_item_id
+      - list_key
+      - rank
+      - title_snapshot
+      - url_snapshot
+      - heat_value
+      - heat_unit
+      - captured_at
+      title: NewsHotSnapshotView
+    NewsHotlistPlatform:
+      properties:
+        platform_key:
+          type: string
+          pattern: ^[a-z][a-z0-9_-]{0,59}$
+          title: Platform Key
+        platform_name:
+          type: string
+          title: Platform Name
+        integration_status:
+          type: string
+          enum:
+          - integrated
+          - not_integrated
+          title: Integration Status
+        available:
+          type: boolean
+          title: Available
+        adapter_key:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Adapter Key
+        verification_type:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Verification Type
+        verified_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Verified At
+        verification_note:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Verification Note
+        terms_url:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Terms Url
+        terms_reviewed_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Terms Reviewed At
+      additionalProperties: false
+      type: object
+      required:
+      - platform_key
+      - platform_name
+      - integration_status
+      - available
+      - adapter_key
+      - verification_type
+      - verified_at
+      - verification_note
+      - terms_url
+      - terms_reviewed_at
+      title: NewsHotlistPlatform
+    NewsItemPage:
+      properties:
+        page:
+          type: integer
+          minimum: 1.0
+          title: Page
+          default: 1
+        page_size:
+          type: integer
+          maximum: 100.0
+          minimum: 1.0
+          title: Page Size
+          default: 20
+        items:
+          items:
+            $ref: '#/components/schemas/NewsItemView'
+          type: array
+          title: Items
+        total:
+          type: integer
+          minimum: 0.0
+          title: Total
+      additionalProperties: false
+      type: object
+      required:
+      - items
+      - total
+      title: NewsItemPage
+    NewsItemPatch:
+      properties:
+        favorite:
+          type: boolean
+          title: Favorite
+      additionalProperties: false
+      type: object
+      required:
+      - favorite
+      title: NewsItemPatch
+    NewsItemView:
+      properties:
+        id:
+          type: string
+          format: uuid
+          title: Id
+        source_id:
+          type: string
+          format: uuid
+          title: Source Id
+        source_name_snapshot:
+          type: string
+          title: Source Name Snapshot
+        title:
+          type: string
+          title: Title
+        published_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Published At
+        author:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Author
+        summary:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Summary
+        canonical_url:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Canonical Url
+        category:
+          type: string
+          title: Category
+        favorite:
+          type: boolean
+          title: Favorite
+        first_seen_at:
+          type: string
+          format: date-time
+          title: First Seen At
+        last_seen_at:
+          type: string
+          format: date-time
+          title: Last Seen At
+      additionalProperties: false
+      type: object
+      required:
+      - id
+      - source_id
+      - source_name_snapshot
+      - title
+      - published_at
+      - author
+      - summary
+      - canonical_url
+      - category
+      - favorite
+      - first_seen_at
+      - last_seen_at
+      title: NewsItemView
+    NewsSourceCount:
+      properties:
+        source_id:
+          type: string
+          format: uuid
+          title: Source Id
+        name:
+          type: string
+          title: Name
+        enabled:
+          type: boolean
+          title: Enabled
+        archived:
+          type: boolean
+          title: Archived
+        item_count:
+          type: integer
+          title: Item Count
+      additionalProperties: false
+      type: object
+      required:
+      - source_id
+      - name
+      - enabled
+      - archived
+      - item_count
+      title: NewsSourceCount
+    NewsSourceCreate:
+      properties:
+        name:
+          type: string
+          maxLength: 160
+          minLength: 1
+          title: Name
+        kind:
+          type: string
+          enum:
+          - rss
+          - hotlist
+          - manual
+          title: Kind
+        platform_key:
+          anyOf:
+          - type: string
+            pattern: ^[a-z][a-z0-9_-]{0,59}$
+          - type: 'null'
+          title: Platform Key
+        feed_url:
+          anyOf:
+          - type: string
+            maxLength: 2048
+            minLength: 1
+          - type: 'null'
+          title: Feed Url
+        hotlist_api_url:
+          anyOf:
+          - type: string
+            maxLength: 2048
+            minLength: 1
+          - type: 'null'
+          title: Hotlist Api Url
+        terms_url:
+          anyOf:
+          - type: string
+            maxLength: 2048
+            minLength: 1
+          - type: 'null'
+          title: Terms Url
+        terms_reviewed:
+          type: boolean
+          title: Terms Reviewed
+          default: false
+        poll_interval_seconds:
+          type: integer
+          maximum: 86400.0
+          minimum: 60.0
+          title: Poll Interval Seconds
+          default: 1800
+        category:
+          type: string
+          maxLength: 80
+          minLength: 1
+          title: Category
+          default: general
+        keywords:
+          items:
+            type: string
+            maxLength: 80
+            minLength: 1
+          type: array
+          maxItems: 30
+          title: Keywords
+      additionalProperties: false
+      type: object
+      required:
+      - name
+      - kind
+      title: NewsSourceCreate
+    NewsSourcePage:
+      properties:
+        page:
+          type: integer
+          minimum: 1.0
+          title: Page
+          default: 1
+        page_size:
+          type: integer
+          maximum: 100.0
+          minimum: 1.0
+          title: Page Size
+          default: 20
+        items:
+          items:
+            $ref: '#/components/schemas/NewsSourceView'
+          type: array
+          title: Items
+        total:
+          type: integer
+          minimum: 0.0
+          title: Total
+      additionalProperties: false
+      type: object
+      required:
+      - items
+      - total
+      title: NewsSourcePage
+    NewsSourcePatch:
+      properties:
+        name:
+          anyOf:
+          - type: string
+            maxLength: 160
+            minLength: 1
+          - type: 'null'
+          title: Name
+        feed_url:
+          anyOf:
+          - type: string
+            maxLength: 2048
+            minLength: 1
+          - type: 'null'
+          title: Feed Url
+        hotlist_api_url:
+          anyOf:
+          - type: string
+            maxLength: 2048
+            minLength: 1
+          - type: 'null'
+          title: Hotlist Api Url
+        terms_url:
+          anyOf:
+          - type: string
+            maxLength: 2048
+            minLength: 1
+          - type: 'null'
+          title: Terms Url
+        terms_reviewed:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          title: Terms Reviewed
+        poll_interval_seconds:
+          anyOf:
+          - type: integer
+            maximum: 86400.0
+            minimum: 60.0
+          - type: 'null'
+          title: Poll Interval Seconds
+        category:
+          anyOf:
+          - type: string
+            maxLength: 80
+            minLength: 1
+          - type: 'null'
+          title: Category
+        keywords:
+          anyOf:
+          - items:
+              type: string
+              maxLength: 80
+              minLength: 1
+            type: array
+            maxItems: 30
+          - type: 'null'
+          title: Keywords
+        enabled:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          title: Enabled
+      additionalProperties: false
+      type: object
+      title: NewsSourcePatch
+    NewsSourceView:
+      properties:
+        id:
+          type: string
+          format: uuid
+          title: Id
+        source_key:
+          type: string
+          title: Source Key
+        name:
+          type: string
+          title: Name
+        kind:
+          type: string
+          title: Kind
+        platform_key:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Platform Key
+        feed_url:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Feed Url
+        adapter_key:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Adapter Key
+        hotlist_api_url:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Hotlist Api Url
+        verification_status:
+          type: string
+          title: Verification Status
+        verification_type:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Verification Type
+        verified_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Verified At
+        verification_note:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Verification Note
+        enabled:
+          type: boolean
+          title: Enabled
+        terms_url:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Terms Url
+        terms_reviewed_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Terms Reviewed At
+        poll_interval_seconds:
+          type: integer
+          title: Poll Interval Seconds
+        category:
+          type: string
+          title: Category
+        keywords:
+          items:
+            type: string
+          type: array
+          title: Keywords
+        last_attempt_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Last Attempt At
+        last_success_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Last Success At
+        next_crawl_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Next Crawl At
+        safe_error_code:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Safe Error Code
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+        updated_at:
+          type: string
+          format: date-time
+          title: Updated At
+        deleted_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Deleted At
+      additionalProperties: false
+      type: object
+      required:
+      - id
+      - source_key
+      - name
+      - kind
+      - platform_key
+      - feed_url
+      - adapter_key
+      - hotlist_api_url
+      - verification_status
+      - verification_type
+      - verified_at
+      - verification_note
+      - enabled
+      - terms_url
+      - terms_reviewed_at
+      - poll_interval_seconds
+      - category
+      - keywords
+      - last_attempt_at
+      - last_success_at
+      - next_crawl_at
+      - safe_error_code
+      - created_at
+      - updated_at
+      - deleted_at
+      title: NewsSourceView
+    NewsTaskPage:
+      properties:
+        page:
+          type: integer
+          minimum: 1.0
+          title: Page
+          default: 1
+        page_size:
+          type: integer
+          maximum: 100.0
+          minimum: 1.0
+          title: Page Size
+          default: 20
+        items:
+          items:
+            $ref: '#/components/schemas/NewsTaskView'
+          type: array
+          title: Items
+        total:
+          type: integer
+          minimum: 0.0
+          title: Total
+      additionalProperties: false
+      type: object
+      required:
+      - items
+      - total
+      title: NewsTaskPage
+    NewsTaskView:
+      properties:
+        id:
+          type: string
+          format: uuid
+          title: Id
+        source_id:
+          type: string
+          format: uuid
+          title: Source Id
+        trigger:
+          type: string
+          title: Trigger
+        status:
+          type: string
+          title: Status
+        attempt:
+          type: integer
+          title: Attempt
+        started_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Started At
+        finished_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Finished At
+        next_retry_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Next Retry At
+        items_seen:
+          type: integer
+          title: Items Seen
+        items_created:
+          type: integer
+          title: Items Created
+        safe_error_code:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Safe Error Code
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+      additionalProperties: false
+      type: object
+      required:
+      - id
+      - source_id
+      - trigger
+      - status
+      - attempt
+      - started_at
+      - finished_at
+      - next_retry_at
+      - items_seen
+      - items_created
+      - safe_error_code
+      - created_at
+      title: NewsTaskView
+    Page_AnalysisView_:
+      properties:
+        page:
+          type: integer
+          minimum: 1.0
+          title: Page
+          default: 1
+        page_size:
+          type: integer
+          maximum: 100.0
+          minimum: 1.0
+          title: Page Size
+          default: 20
+        items:
+          items:
+            $ref: '#/components/schemas/AnalysisView'
+          type: array
+          title: Items
+        total:
+          type: integer
+          minimum: 0.0
+          title: Total
+      additionalProperties: false
+      type: object
+      required:
+      - items
+      - total
+      title: Page[AnalysisView]
+    Page_dict_:
+      properties:
+        page:
+          type: integer
+          minimum: 1.0
+          title: Page
+          default: 1
+        page_size:
+          type: integer
+          maximum: 100.0
+          minimum: 1.0
+          title: Page Size
+          default: 20
+        items:
+          items:
+            additionalProperties: true
+            type: object
+          type: array
+          title: Items
+        total:
+          type: integer
+          minimum: 0.0
+          title: Total
+      additionalProperties: false
+      type: object
+      required:
+      - items
+      - total
+      title: Page[dict]
     Parameters:
       properties:
         temperature:
@@ -7335,6 +12018,21 @@ components:
             pattern: ^(auto|[1-9][0-9]{1,4}x[1-9][0-9]{1,4})$
           - type: 'null'
           title: Size
+        quality:
+          anyOf:
+          - type: string
+            pattern: ^[a-zA-Z0-9_-]{1,32}$
+          - type: 'null'
+          title: Quality
+        output_format:
+          anyOf:
+          - type: string
+            enum:
+            - png
+            - jpeg
+            - webp
+          - type: 'null'
+          title: Output Format
       additionalProperties: false
       type: object
       title: Parameters
@@ -7385,6 +12083,179 @@ components:
       - base_version
       - images
       title: Placement
+    Plan:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/PlanItem'
+          type: array
+          maxItems: 6
+          minItems: 1
+          title: Items
+        notes:
+          items:
+            type: string
+            maxLength: 1000
+          type: array
+          maxItems: 10
+          title: Notes
+      additionalProperties: false
+      type: object
+      required:
+      - items
+      title: Plan
+    PlanItem:
+      properties:
+        purpose:
+          type: string
+          enum:
+          - cover
+          - body
+          title: Purpose
+        location:
+          type: string
+          maxLength: 500
+          minLength: 1
+          title: Location
+        prompt:
+          type: string
+          maxLength: 6000
+          minLength: 1
+          title: Prompt
+        ratio:
+          type: string
+          enum:
+          - '1:1'
+          - '4:3'
+          - '3:4'
+          - '16:9'
+          - '9:16'
+          - '3:2'
+          - '2:3'
+          title: Ratio
+        style:
+          type: string
+          maxLength: 80
+          minLength: 1
+          title: Style
+      additionalProperties: false
+      type: object
+      required:
+      - purpose
+      - location
+      - prompt
+      - ratio
+      - style
+      title: PlanItem
+    PlanOrder:
+      properties:
+        base_version:
+          type: integer
+          minimum: 1.0
+          title: Base Version
+        request_id:
+          type: string
+          format: uuid
+          title: Request Id
+        model_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Model Id
+        charge_confirmed:
+          type: boolean
+          title: Charge Confirmed
+          default: false
+        count:
+          type: integer
+          maximum: 6.0
+          minimum: 1.0
+          title: Count
+          default: 3
+        style:
+          type: string
+          maxLength: 80
+          title: Style
+          default: ''
+      additionalProperties: false
+      type: object
+      required:
+      - base_version
+      - request_id
+      title: PlanOrder
+    PlanSource:
+      properties:
+        title:
+          type: string
+          title: Title
+        body:
+          type: string
+          title: Body
+        version:
+          type: integer
+          title: Version
+      additionalProperties: false
+      type: object
+      required:
+      - title
+      - body
+      - version
+      title: PlanSource
+    PlanView:
+      properties:
+        id:
+          type: string
+          format: uuid
+          title: Id
+        document_id:
+          type: string
+          format: uuid
+          title: Document Id
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+        status:
+          type: string
+          title: Status
+        error_message:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Error Message
+        source:
+          $ref: '#/components/schemas/PlanSource'
+        route:
+          $ref: '#/components/schemas/RouteView'
+        result:
+          anyOf:
+          - $ref: '#/components/schemas/Plan'
+          - type: 'null'
+        input_tokens:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Input Tokens
+        output_tokens:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Output Tokens
+      additionalProperties: false
+      type: object
+      required:
+      - id
+      - document_id
+      - created_at
+      - status
+      - error_message
+      - source
+      - route
+      - result
+      - input_tokens
+      - output_tokens
+      title: PlanView
     Preferences:
       properties:
         media_quota_mib:
@@ -7547,7 +12418,7 @@ components:
           default: openai-compatible
         timeout:
           type: integer
-          maximum: 180.0
+          maximum: 900.0
           minimum: 1.0
           title: Timeout
           default: 30
@@ -7834,6 +12705,15 @@ components:
       required:
       - data
       title: Result[Admin]
+    Result_AnalysisView_:
+      properties:
+        data:
+          $ref: '#/components/schemas/AnalysisView'
+      additionalProperties: false
+      type: object
+      required:
+      - data
+      title: Result[AnalysisView]
     Result_AssetDetails_:
       properties:
         data:
@@ -7870,6 +12750,42 @@ components:
       required:
       - data
       title: Result[Candidate]
+    Result_ContentJobPage_:
+      properties:
+        data:
+          $ref: '#/components/schemas/ContentJobPage'
+      additionalProperties: false
+      type: object
+      required:
+      - data
+      title: Result[ContentJobPage]
+    Result_ContentJobView_:
+      properties:
+        data:
+          $ref: '#/components/schemas/ContentJobView'
+      additionalProperties: false
+      type: object
+      required:
+      - data
+      title: Result[ContentJobView]
+    Result_ContentView_:
+      properties:
+        data:
+          $ref: '#/components/schemas/ContentView'
+      additionalProperties: false
+      type: object
+      required:
+      - data
+      title: Result[ContentView]
+    Result_CoverPreview_:
+      properties:
+        data:
+          $ref: '#/components/schemas/CoverPreview'
+      additionalProperties: false
+      type: object
+      required:
+      - data
+      title: Result[CoverPreview]
     Result_DraftDetail_:
       properties:
         data:
@@ -7960,6 +12876,114 @@ components:
       required:
       - data
       title: Result[ModelView]
+    Result_NewsCrawlLogPage_:
+      properties:
+        data:
+          $ref: '#/components/schemas/NewsCrawlLogPage'
+      additionalProperties: false
+      type: object
+      required:
+      - data
+      title: Result[NewsCrawlLogPage]
+    Result_NewsDashboard_:
+      properties:
+        data:
+          $ref: '#/components/schemas/NewsDashboard'
+      additionalProperties: false
+      type: object
+      required:
+      - data
+      title: Result[NewsDashboard]
+    Result_NewsHotSnapshotPage_:
+      properties:
+        data:
+          $ref: '#/components/schemas/NewsHotSnapshotPage'
+      additionalProperties: false
+      type: object
+      required:
+      - data
+      title: Result[NewsHotSnapshotPage]
+    Result_NewsItemPage_:
+      properties:
+        data:
+          $ref: '#/components/schemas/NewsItemPage'
+      additionalProperties: false
+      type: object
+      required:
+      - data
+      title: Result[NewsItemPage]
+    Result_NewsItemView_:
+      properties:
+        data:
+          $ref: '#/components/schemas/NewsItemView'
+      additionalProperties: false
+      type: object
+      required:
+      - data
+      title: Result[NewsItemView]
+    Result_NewsSourcePage_:
+      properties:
+        data:
+          $ref: '#/components/schemas/NewsSourcePage'
+      additionalProperties: false
+      type: object
+      required:
+      - data
+      title: Result[NewsSourcePage]
+    Result_NewsSourceView_:
+      properties:
+        data:
+          $ref: '#/components/schemas/NewsSourceView'
+      additionalProperties: false
+      type: object
+      required:
+      - data
+      title: Result[NewsSourceView]
+    Result_NewsTaskPage_:
+      properties:
+        data:
+          $ref: '#/components/schemas/NewsTaskPage'
+      additionalProperties: false
+      type: object
+      required:
+      - data
+      title: Result[NewsTaskPage]
+    Result_NewsTaskView_:
+      properties:
+        data:
+          $ref: '#/components/schemas/NewsTaskView'
+      additionalProperties: false
+      type: object
+      required:
+      - data
+      title: Result[NewsTaskView]
+    Result_Page_AnalysisView__:
+      properties:
+        data:
+          $ref: '#/components/schemas/Page_AnalysisView_'
+      additionalProperties: false
+      type: object
+      required:
+      - data
+      title: Result[Page[AnalysisView]]
+    Result_Page_dict__:
+      properties:
+        data:
+          $ref: '#/components/schemas/Page_dict_'
+      additionalProperties: false
+      type: object
+      required:
+      - data
+      title: Result[Page[dict]]
+    Result_PlanView_:
+      properties:
+        data:
+          $ref: '#/components/schemas/PlanView'
+      additionalProperties: false
+      type: object
+      required:
+      - data
+      title: Result[PlanView]
     Result_Preferences_:
       properties:
         data:
@@ -8050,6 +13074,15 @@ components:
       required:
       - data
       title: Result[TemplateView]
+    Result_VersionComparison_:
+      properties:
+        data:
+          $ref: '#/components/schemas/VersionComparison'
+      additionalProperties: false
+      type: object
+      required:
+      - data
+      title: Result[VersionComparison]
     Result_VersionView_:
       properties:
         data:
@@ -8090,6 +13123,18 @@ components:
       required:
       - data
       title: Result[int]
+    Result_list_CoverFont__:
+      properties:
+        data:
+          items:
+            $ref: '#/components/schemas/CoverFont'
+          type: array
+          title: Data
+      additionalProperties: false
+      type: object
+      required:
+      - data
+      title: Result[list[CoverFont]]
     Result_list_Finding__:
       properties:
         data:
@@ -8126,6 +13171,30 @@ components:
       required:
       - data
       title: Result[list[ModelView]]
+    Result_list_NewsHotlistPlatform__:
+      properties:
+        data:
+          items:
+            $ref: '#/components/schemas/NewsHotlistPlatform'
+          type: array
+          title: Data
+      additionalProperties: false
+      type: object
+      required:
+      - data
+      title: Result[list[NewsHotlistPlatform]]
+    Result_list_PlanView__:
+      properties:
+        data:
+          items:
+            $ref: '#/components/schemas/PlanView'
+          type: array
+          title: Data
+      additionalProperties: false
+      type: object
+      required:
+      - data
+      title: Result[list[PlanView]]
     Result_list_ProviderView__:
       properties:
         data:
@@ -8150,6 +13219,19 @@ components:
       required:
       - data
       title: Result[list[TemplateView]]
+    Result_list_dict__:
+      properties:
+        data:
+          items:
+            additionalProperties: true
+            type: object
+          type: array
+          title: Data
+      additionalProperties: false
+      type: object
+      required:
+      - data
+      title: Result[list[dict]]
     Result_str_:
       properties:
         data:
@@ -8441,6 +13523,44 @@ components:
       - missing
       - candidates
       title: StorageView
+    SuggestionOrder:
+      properties:
+        base_version:
+          type: integer
+          minimum: 1.0
+          title: Base Version
+        request_id:
+          type: string
+          format: uuid
+          title: Request Id
+        model_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Model Id
+        charge_confirmed:
+          type: boolean
+          title: Charge Confirmed
+          default: false
+        tone:
+          type: string
+          maxLength: 80
+          minLength: 1
+          title: Tone
+          default: 自然
+        length:
+          type: string
+          maxLength: 80
+          minLength: 1
+          title: Length
+          default: 保持主要信息，按平台编辑建议调整
+      additionalProperties: false
+      type: object
+      required:
+      - base_version
+      - request_id
+      title: SuggestionOrder
     TemplateEdit:
       properties:
         template_key:
@@ -8546,6 +13666,83 @@ components:
       - variables
       - is_active
       title: TemplateView
+    TopicDraft:
+      properties:
+        base_version:
+          type: integer
+          minimum: 1.0
+          title: Base Version
+        review_confirmed:
+          type: boolean
+          title: Review Confirmed
+          default: false
+      additionalProperties: false
+      type: object
+      required:
+      - base_version
+      title: TopicDraft
+    TopicEdit:
+      properties:
+        base_version:
+          type: integer
+          minimum: 1.0
+          title: Base Version
+        title:
+          type: string
+          maxLength: 300
+          minLength: 1
+          title: Title
+        rationale:
+          type: string
+          maxLength: 2000
+          minLength: 1
+          title: Rationale
+        favorite:
+          type: boolean
+          title: Favorite
+        status:
+          type: string
+          enum:
+          - inbox
+          - selected
+          - rejected
+          title: Status
+      additionalProperties: false
+      type: object
+      required:
+      - base_version
+      - title
+      - rationale
+      - favorite
+      - status
+      title: TopicEdit
+    TopicNew:
+      properties:
+        title:
+          type: string
+          maxLength: 300
+          minLength: 1
+          title: Title
+        rationale:
+          type: string
+          maxLength: 2000
+          minLength: 1
+          title: Rationale
+        item_ids:
+          items:
+            type: string
+            format: uuid
+          type: array
+          maxItems: 20
+          minItems: 1
+          title: Item Ids
+      additionalProperties: false
+      type: object
+      required:
+      - title
+      - rationale
+      - item_ids
+      title: TopicNew
     ValidationError:
       properties:
         loc:
@@ -8572,6 +13769,28 @@ components:
       - msg
       - type
       title: ValidationError
+    VersionComparison:
+      properties:
+        before:
+          $ref: '#/components/schemas/ComparisonVersion'
+        after:
+          $ref: '#/components/schemas/ComparisonVersion'
+        detailed:
+          type: boolean
+          title: Detailed
+        blocks:
+          items:
+            $ref: '#/components/schemas/ComparisonBlock'
+          type: array
+          title: Blocks
+      additionalProperties: false
+      type: object
+      required:
+      - before
+      - after
+      - detailed
+      - blocks
+      title: VersionComparison
     VersionItem:
       properties:
         id:

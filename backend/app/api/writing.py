@@ -1,5 +1,6 @@
 import hashlib
 import json
+import asyncio
 from typing import Annotated, Literal
 from uuid import UUID
 
@@ -12,6 +13,8 @@ from app.models import AIRun, BackgroundJob, Document, DocumentVersion, Idea, Pr
 from app.schemas.writing import CandidateChange, DraftNew, DraftSave, Generate, Preview, Revision, TemplateEdit
 from app.schemas.writing import Candidate, DraftItem, DraftView, JobView, Listing, RunView, TemplateView, VersionItem, VersionView
 from app.schemas.common import ErrorResponse, Result
+from app.schemas.writing_diff import VersionComparison
+from app.services.writing_diff import compare_text, metadata
 from app.services.drafts import FIELDS, fields, required, save, snapshot, placements
 from app.services.provider_keys import AIError
 from app.services.writing_jobs import now
@@ -98,6 +101,13 @@ async def restore(doc_id: UUID, n: int, body: Revision, db: Session):
     row = await historical(db,doc_id,n)
     changes = {**fields(row,('title','body_markdown')), **{k:v for k,v in row.details.items() if k in ('summary','tags','status')}}
     return {'data':await save(db,doc_id,body.base_version,changes,f'恢复版本 {n}',await placements(db,row.id))}
+
+
+@router.get('/documents/{doc_id}/versions/{n}/compare', response_model=Result[VersionComparison])
+async def compare_versions(doc_id: UUID, n: int, against: Annotated[int, Query(ge=1)], db: Session):
+    before, after = await historical(db, doc_id, n), await historical(db, doc_id, against)
+    comparison = await asyncio.to_thread(compare_text, before.body_markdown, after.body_markdown)
+    return {'data': {'before': metadata(before), 'after': metadata(after), **comparison}}
 
 
 def latest(key):

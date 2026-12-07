@@ -19,6 +19,19 @@ class ImageOrder(DTO):
     model_id: UUID|None=None
     provider_id: UUID|None=None
     parent_id: UUID|None=None
+    mode: Literal['mock', 'provider'] = 'mock'
+    request_id: UUID|None=None
+    charge_confirmed: bool=False
+    quality: str|None=Field(None,max_length=32)
+    output_format: Literal['png','jpeg','webp']|None=None
+    plan_id: UUID|None=None
+    plan_item: int|None=Field(None,ge=0,le=5)
+
+    @model_validator(mode='after')
+    def planning_reference(self):
+        if (self.plan_id is None) != (self.plan_item is None):
+            raise ValueError('规划编号和项目序号必须同时提供')
+        return self
 
 
 class AssetEdit(DTO):
@@ -60,6 +73,11 @@ class ImageRoute(DTO):
     negative:bool
     max_count:int
     default:bool
+    image_protocol: str|None=None
+    qualities:list[str]=Field(default_factory=list)
+    formats:list[str]=Field(default_factory=list)
+    ready:bool=False
+    unavailable_reason:str|None=None
 
 
 class ImageTask(DTO):
@@ -68,11 +86,17 @@ class ImageTask(DTO):
     error_message:str|None
     created_at:datetime
     updated_at:datetime
-    mode:Literal['mock']
+    mode:Literal['mock','provider']
     params:ImageOrder
     route:ImageRoute
     retry_of:UUID|None
     assets:list[UUID]
+    items:list[dict]=Field(default_factory=list)
+    input_tokens:int|None=None
+    output_tokens:int|None=None
+    total_tokens:int|None=None
+    can_recover:bool=False
+    phase:str|None=None
 
 
 class AssetView(DTO):

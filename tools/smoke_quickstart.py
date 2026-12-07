@@ -10,6 +10,7 @@ import subprocess
 import tempfile
 import urllib.error
 import urllib.request
+from uuid import uuid4
 
 from PIL import Image
 
@@ -91,6 +92,15 @@ def verify(revision):
         asset=json.load(response)['data']
     blob=opener.open(origin+'/api/v1/images/assets/'+asset['id']+'/file').read()
     assert hashlib.sha256(blob).hexdigest()==asset['sha256'] and asset['source_type']=='upload'
+    font_catalog=call('images/covers/fonts')['data']
+    assert len(font_catalog)==2 and all(f['ready'] for f in font_catalog)
+    design={'title':'封面排版验收','subtitle':'仅本地绘制，不调用模型','font':'sans'}
+    preview=call('images/covers/'+asset['id']+'/preview',design)['data']
+    cover_order={'request_id':str(uuid4()),'design':design,'preview_sha256':preview['sha256']}
+    cover=call('images/covers/'+asset['id']+'/save',cover_order,expected=201)['data']
+    assert cover['sha256']==preview['sha256'] and cover['adopted_at'] is None
+    assert call('images/covers/'+asset['id']+'/save',cover_order,expected=201)['data']['id']==cover['id']
+    assert call('images/assets/delete',{'ids':[asset['id']]},expected=409)['error']['code']=='asset_referenced'
     print('Fresh Compose, authentication, settings, real-only policy and image upload checks passed')
     # Re-run the init service as well: it must validate and retain the exact secret set.
     compose('run','--rm','--no-deps','init')
@@ -102,6 +112,8 @@ def verify(revision):
     assert call('writing/documents/'+document['id'])['data']['title']==document['title']
     blob2=opener.open(origin+'/api/v1/images/assets/'+asset['id']+'/file').read()
     assert blob==blob2
+    cover_blob=opener.open(origin+'/api/v1/images/assets/'+cover['id']+'/file').read()
+    assert hashlib.sha256(cover_blob).hexdigest()==cover['sha256']
     backup=json.loads(compose('--profile','ops','run','--rm','--no-deps','-T','maintenance','backup'))
     assert backup['result']=='verified'
     check=json.loads(compose('--profile','ops','run','--rm','--no-deps','-T','maintenance','verify',backup['id']))

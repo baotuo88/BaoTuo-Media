@@ -95,6 +95,37 @@ class Compatible:
                 return Output(item[fmt], format=fmt, **usage(data))
         raise malformed()
 
+    async def images(self, model, prompt, params, protocol, max_bytes):
+        from app.adapters.image_result import ImageResult, InlineImage, RemoteImage
+        payload = {**params, 'model': model, 'prompt': prompt}
+        if protocol == 'images-b64':
+            payload['response_format'] = 'b64_json'
+        elif protocol != 'images-native':
+            raise AIError('unsupported_image_protocol', '尚未支持此图片协议。', 409)
+        # Bound decoded HTTP bytes as well as each image. No redirect or POST retry.
+        limit = min(128 * 1024**2, params['n'] * (4 * ((max_bytes + 2) // 3) + 65536))
+        async with self.client.stream('POST', 'images/generations', json=payload) as response:
+            if not response.is_success:
+                raise status_error(response.status_code)
+            content = bytearray()
+            async for chunk in response.aiter_bytes(chunk_size=65536):
+                if len(content) + len(chunk) > limit:
+                    raise AIError('image_response_limit', '供应商图片响应超过大小上限。', 502)
+                content.extend(chunk)
+        data = json.loads(content)
+        items = data.get('data')
+        if not isinstance(items, list) or len(items) > params['n']:
+            raise malformed()
+        images = []
+        for item in items:
+            if isinstance(item, dict) and isinstance(item.get('b64_json'), str):
+                images.append(InlineImage(item['b64_json'], 'base64'))
+            elif isinstance(item, dict) and isinstance(item.get('url'), str):
+                images.append(RemoteImage(item['url']))
+            else:
+                images.append(InlineImage(b''))
+        return ImageResult(tuple(images), **usage(data))
+
     async def stream(self, model, prompt, params):
         payload = dict(self.payload(model, prompt, params), stream=True)
         if self.stream_usage:

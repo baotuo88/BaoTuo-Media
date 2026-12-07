@@ -77,7 +77,7 @@ async def check_live_writing(page, app, tmp_path, origin, monkeypatch):
     await page.set_viewport_size({'width':1280,'height':900})
     await page.goto(origin+'/admin/writing/editor?id='+doc['id'])
     await page.get_by_text('AI 编辑与创作',exact=False).click()
-    await page.get_by_label('文本模型').select_option(model['id'])
+    await page.get_by_role('combobox', name=re.compile('^文本模型')).select_option(model['id'])
     # Server accepts the job, but the browser loses the response.
     async def lose_ack(route):
         response = await route.fetch()
@@ -309,8 +309,8 @@ async def test_auth_ui(migrated_url,tmp_path,monkeypatch,managed):
                         assert await page.evaluate("async()=> (await fetch('/api/v1/auth/logout',{method:'POST'})).status") == 403
                         await page.get_by_role('link',name='图片与素材中心').click()
                         await expect(page.get_by_role('button',name='提交 Mock 任务')).to_have_count(0)
-                        await page.get_by_role('link',name='AI 生图（未开放）').click()
-                        await expect(page.get_by_role('heading',name='AI 图片生成尚未开放')).to_be_visible()
+                        await page.get_by_role('link',name='AI 生图',exact=True).click()
+                        await expect(page.get_by_role('heading',name='真实 AI 图片生成')).to_be_visible()
                         await page.get_by_role('link',name='打开素材库并上传图片').click()
                         from PIL import Image
                         image_path = tmp_path/'browser-upload.png'
@@ -379,7 +379,7 @@ async def test_auth_ui(migrated_url,tmp_path,monkeypatch,managed):
                         center_url=page.url
                         await page.get_by_label('目标平台').select_option('wechat')
                         await page.get_by_role('button',name='创建独立平台稿').click()
-                        await expect(page.get_by_text('AI 自动平台适配尚未开放。',exact=False)).to_be_visible()
+                        await expect(page.get_by_role('heading',name='真实 AI 平台改写',exact=True)).to_be_visible()
                         await expect(page.get_by_label('平台稿标题')).not_to_be_empty()
                         await page.get_by_role('button',name='预览与检查').click()
                         await expect(page.get_by_text('本地模拟预览，不代表平台最终发布效果。')).to_be_visible()
@@ -389,7 +389,7 @@ async def test_auth_ui(migrated_url,tmp_path,monkeypatch,managed):
                         await page.get_by_label('固定源文版本').select_option('3')
                         await page.get_by_label('目标平台').select_option('xiaohongshu')
                         await page.get_by_role('button',name='创建独立平台稿').click()
-                        await expect(page.get_by_text('AI 自动平台适配尚未开放。',exact=False)).to_be_visible()
+                        await expect(page.get_by_role('heading',name='真实 AI 平台改写',exact=True)).to_be_visible()
                         await expect(page.get_by_label('平台稿标题')).not_to_be_empty()
                         await page.get_by_label('平台稿 Markdown 正文').fill('本地独立平台稿')
                         await expect(page.get_by_text('平台稿已保存',exact=True)).to_be_visible()

@@ -5,6 +5,7 @@ import shutil
 import socket
 import subprocess
 import sys
+import time
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
@@ -49,11 +50,50 @@ def cluster(tmp_path_factory, pytestconfig):
         port = sock.getsockname()[1]
     with (data / 'postgresql.conf').open('a', encoding='ascii') as conf:
         conf.write(f"\nlisten_addresses = '127.0.0.1'\nport = {port}\nunix_socket_directories = ''\n")
-    subprocess.run([binary, 'start', '-D', data, '-w', '-l', root / 'server.log'], check=True)
+    server = None
+    if sys.platform == 'win32':
+        # The sandboxed Windows runner may reject pg_ctl's restricted-token
+        # child launch (ERROR_PRIVILEGE_NOT_HELD). Start postgres directly as
+        # a hidden child instead; the cluster is still isolated to this fixture.
+        log = (root / 'server.log').open('w', encoding='utf-8')
+        try:
+            server = subprocess.Popen(
+                [bin_dir / 'postgres.exe', '-D', data],
+                cwd=bin_dir, stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT,
+                creationflags=subprocess.CREATE_NO_WINDOW | subprocess.CREATE_NEW_PROCESS_GROUP,
+            )
+        finally:
+            log.close()
+        deadline = time.monotonic() + 30
+        while time.monotonic() < deadline:
+            if server.poll() is not None:
+                break
+            try:
+                with socket.create_connection(('127.0.0.1', port), timeout=0.2):
+                    break
+            except OSError:
+                time.sleep(0.1)
+        else:
+            server.terminate()
+            server.wait(timeout=10)
+            pytest.fail(f'Isolated PostgreSQL did not become ready; log: {root / "server.log"}')
+        if server.poll() is not None:
+            pytest.fail(f'Isolated PostgreSQL exited during startup; log: {root / "server.log"}')
+    else:
+        subprocess.run([binary, 'start', '-D', data, '-w', '-l', root / 'server.log'], check=True)
     try:
         yield bin_dir, port, password
     finally:
-        subprocess.run([binary, 'stop', '-D', data, '-m', 'fast', '-w'], check=True)
+        if server is not None:
+            if server.poll() is None:
+                server.terminate()
+                try:
+                    server.wait(timeout=10)
+                except subprocess.TimeoutExpired:
+                    server.kill()
+                    server.wait(timeout=10)
+        else:
+            subprocess.run([binary, 'stop', '-D', data, '-m', 'fast', '-w'], check=True)
 
 
 @pytest.fixture
@@ -61,15 +101,24 @@ def new_database(cluster):
     bin_dir, port, password = cluster
     env = {k: v for k, v in os.environ.items() if not k.startswith('PG')}
     env.update(PGHOST='127.0.0.1', PGPORT=str(port), PGUSER='bt_test', PGPASSWORD=password)
+    keep_databases = os.getenv('BT_TEST_KEEP_DATABASES') == '1'
 
     @contextmanager
     def database(key=None) -> Iterator[str]:
-        name = 'bt_test_' + (key or uuid4()).hex
+        suffix = (key or uuid4()).hex
+        if keep_databases:
+            # Some restricted Windows runners cannot signal PostgreSQL's
+            # checkpoint process during DROP DATABASE. Keep uniquely named DBs
+            # only inside this disposable fixture cluster; the whole cluster is
+            # discarded at session end.
+            suffix += '_' + uuid4().hex[:8]
+        name = 'bt_test_' + suffix
         subprocess.run([bin_dir / 'createdb', '--maintenance-db=postgres', name], env=env, check=True)
         try:
             yield f'postgresql+asyncpg://bt_test:{password}@127.0.0.1:{port}/{name}'
         finally:
-            subprocess.run([bin_dir / 'dropdb', '--maintenance-db=postgres', name], env=env, check=True)
+            if not keep_databases:
+                subprocess.run([bin_dir / 'dropdb', '--maintenance-db=postgres', name], env=env, check=True)
 
     return database
 

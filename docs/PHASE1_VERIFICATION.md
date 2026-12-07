@@ -1,7 +1,7 @@
 # Phase 1 交付与复验（2026-12-02）
 
 ## 运行与边界
-从项目根目录激活 Phase 0 的 Python 3.12 环境，先执行 `python -m pip install --require-hashes -r backend/requirements.txt`。进入 `backend/`，参照 `.env.example` 在当前进程环境设置 `DATABASE_URL`（必须 `postgresql+asyncpg`），可选 `DB_HEALTH_TIMEOUT`（秒，默认 3）。不自动搜索其他目录的 .env。数据库使用空 PG16；迁移角色需有建表、索引和启用 pgcrypto 的权限。
+从项目根目录激活 Phase 0 的 Python 3.12 环境，先执行 `python -m pip install --require-hashes -r backend/requirements-build.txt`，再执行 `python -m pip install --no-build-isolation --require-hashes -r backend/requirements.txt` 和 `python -m pip check`。构建工具锁用于新增中文提取依赖的纯 Python 源码包，避免构建时自动下载未锁工具。进入 `backend/`，参照 `.env.example` 在当前进程环境设置 `DATABASE_URL`（必须 `postgresql+asyncpg`），可选 `DB_HEALTH_TIMEOUT`（秒，默认 3）。不自动搜索其他目录的 .env。数据库使用空 PG16；迁移角色需有建表、索引和启用 pgcrypto 的权限。
 
 ```sh
 python -m alembic upgrade head

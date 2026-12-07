@@ -1,0 +1,164 @@
+{
+  "audit_date": "2026-12-07",
+  "name": "newspaper4k",
+  "version": "0.9.6.1",
+  "requires_dist": [
+    "beautifulsoup4<5.0.0,>=4.9.3",
+    "brotli<2.0.0,>=1.2.0",
+    "feedparser<7.0.0,>=6.0.2",
+    "lxml[html-clean]<7.0.0,>=5.2.0",
+    "pillow>=12.0.0; python_version >= \"3.14\"",
+    "pillow>=4.0.0; python_version < \"3.14\"",
+    "python-dateutil<3.0.0,>=2.6.1",
+    "pyyaml>=5.1",
+    "requests<3.0.0,>=2.26.0",
+    "tldextract<6.0.0,>=5.0.0",
+    "typing-extensions<5.0.0,>=4.10.0",
+    "w3lib<3.0.0,>=2.3.1",
+    "cloudscraper>=1.2.0; extra == \"all\"",
+    "gnews>=0.3.6; extra == \"all\"",
+    "indic-nlp-library>=0.90; extra == \"all\"",
+    "jieba>=0.42.1; extra == \"all\"",
+    "nltk>=3.10; extra == \"all\"",
+    "protego>=0.6.0; extra == \"all\"",
+    "pythainlp>=2.3.2; extra == \"all\"",
+    "tinysegmenter>=0.4; extra == \"all\"",
+    "indic-nlp-library>=0.90; extra == \"bn\"",
+    "cloudscraper>=1.2.0; extra == \"cloudflare\"",
+    "gnews>=0.4.3; extra == \"gnews\"",
+    "indic-nlp-library>=0.90; extra == \"hi\"",
+    "tinysegmenter>=0.4; extra == \"ja\"",
+    "nltk>=3.10; extra == \"nlp\"",
+    "indic-nlp-library>=0.90; extra == \"np\"",
+    "numpy>=1.24; (python_version >= \"3.9\" and python_version < \"3.11\") and extra == \"numpy\"",
+    "numpy>=1.25; python_version >= \"3.11\" and extra == \"numpy\"",
+    "protego>=0.6.0; extra == \"robotstxt\"",
+    "indic-nlp-library>=0.90; extra == \"ta\"",
+    "pythainlp>=2.3.2; extra == \"th\"",
+    "jieba>=0.42.1; extra == \"zh\""
+  ],
+  "license": "MIT",
+  "filename": "newspaper4k-0.9.6.1-py3-none-any.whl",
+  "sha256": "c0ee6d39a2579ec5d9f48110ff30f43e9f4ef59b1aa369abf742ba0ba85a3457",
+  "source": "https://pypi.org/pypi/newspaper4k/0.9.6.1/json",
+  "upstream": "https://github.com/AndyTheFactory/newspaper4k",
+  "modified_upstream": false,
+  "inspected_files": [
+    {
+      "path": "newspaper/api.py",
+      "matches": [
+        {
+          "line": 7,
+          "scope": "feedparser"
+        },
+        {
+          "line": 84,
+          "scope": "feedparser.parse"
+        }
+      ]
+    },
+    {
+      "path": "newspaper/article.py",
+      "matches": [
+        {
+          "line": 134,
+          "scope": "Configuration"
+        },
+        {
+          "line": 326,
+          "scope": "requests."
+        },
+        {
+          "line": 434,
+          "scope": "def parse("
+        }
+      ]
+    },
+    {
+      "path": "newspaper/configuration.py",
+      "matches": [
+        {
+          "line": 20,
+          "scope": "Configuration"
+        },
+        {
+          "line": 128,
+          "scope": "requests."
+        },
+        {
+          "line": 131,
+          "scope": "def __init__"
+        }
+      ]
+    },
+    {
+      "path": "newspaper/network.py",
+      "matches": [
+        {
+          "line": 11,
+          "scope": "tldextract"
+        },
+        {
+          "line": 136,
+          "scope": "tldextract"
+        }
+      ]
+    },
+    {
+      "path": "newspaper/source.py",
+      "matches": [
+        {
+          "line": 20,
+          "scope": "tldextract"
+        },
+        {
+          "line": 172,
+          "scope": "tldextract"
+        }
+      ]
+    },
+    {
+      "path": "newspaper/urls.py",
+      "matches": [
+        {
+          "line": 13,
+          "scope": "tldextract"
+        },
+        {
+          "line": 241,
+          "scope": "tldextract"
+        }
+      ]
+    },
+    {
+      "path": "newspaper/extractors/categories_extractor.py",
+      "matches": [
+        {
+          "line": 7,
+          "scope": "tldextract"
+        },
+        {
+          "line": 34,
+          "scope": "tldextract"
+        },
+        {
+          "line": 99,
+          "scope": "tldextract"
+        },
+        {
+          "line": 152,
+          "scope": "tldextract"
+        }
+      ]
+    },
+    {
+      "path": "newspaper/extractors/content_extractor.py",
+      "matches": [
+        {
+          "line": 122,
+          "scope": "def parse_images"
+        }
+      ]
+    }
+  ]
+}

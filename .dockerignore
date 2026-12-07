@@ -13,6 +13,8 @@ backups
 **/backups
 **/*.partial
 .test-runs
+tmp
+temp
 **/*.pem
 **/*.key
 **/*.pfx

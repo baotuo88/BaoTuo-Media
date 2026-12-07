@@ -1,0 +1,27 @@
+import {useEffect,useRef,useState} from 'react';
+import {ApiError,msg,useRows} from '../writing/shared';
+import {call,type Detail} from './common';
+
+type Suggestion={id:string;status:string;error_message:string|null;source:{title:string;body:string};route:{provider:string;model:string};applied_version:number|null;input_tokens:number|null;output_tokens:number|null;result:null|{title:string;body:string;summary:string;tags:string[];hashtags:string[];image_suggestions:string[];fact_checks:string[]}};
+type Pending={body:Record<string,unknown>;jobId?:string};
+export default function Suggestions({draft,disabled,onApply}:{draft:Detail;disabled:boolean;onApply:(d:Detail)=>void}){
+ const key='bt-platform-ai:'+draft.id;
+ const [saved,remembered]=useState<Pending|null>(()=>{try{return JSON.parse(sessionStorage.getItem(key)||'null')}catch{return null}});
+ const [model,choose]=useState(''),[confirmed,confirmCharge]=useState(false),[busy,B]=useState(false),[error,E]=useState(''),[job,J]=useState<Suggestion|null>(null),[seq,bump]=useState(0);
+ const gate=useRef(false),models=useRows<{id:string;name:string;provider_id:string;is_enabled:boolean;is_default:boolean}>('models?model_type=text',true);
+ const providers=useRows<{id:string;name:string;is_enabled:boolean}>('providers',true),history=useRows<Suggestion>('platform/drafts/'+draft.id+'/suggestions',true);
+ const available=models.rows.filter(m=>m.is_enabled&&providers.rows.some(p=>p.id===m.provider_id&&p.is_enabled));
+ const chosen=available.find(m=>m.id===model)||available.find(m=>m.is_default);
+ const active=!!job&&['queued','running'].includes(job.status),unresolved=!!saved&&!job;
+ useEffect(()=>{const id=saved?.jobId;if(!id)return;let live=true,t:ReturnType<typeof setTimeout>;async function poll(){try{const next=await call<Suggestion>('suggestions/'+id);if(!live)return;J(next);if(['queued','running'].includes(next.status))t=setTimeout(poll,1000);else history.refresh();}catch(e){if(live){E(msg(e));t=setTimeout(poll,3000)}}}void poll();return()=>{live=false;clearTimeout(t)}},[saved?.jobId,seq]);
+ async function send(pending:Pending){if(gate.current)return;gate.current=true;B(true);E('');try{sessionStorage.setItem(key,JSON.stringify(pending));remembered(pending);const next=await call<Suggestion>('drafts/'+draft.id+'/suggestions','POST',pending.body);J(next);const value={...pending,jobId:next.id};sessionStorage.setItem(key,JSON.stringify(value));remembered(value);confirmCharge(false);bump(x=>x+1)}catch(e){if(e instanceof ApiError&&e.status>=400&&e.status<500&&e.status!==408){sessionStorage.removeItem(key);remembered(null)}E(msg(e))}finally{gate.current=false;B(false)}}
+ async function adopt(){if(!job||disabled||gate.current||!confirm('已核查标题、正文和事实信息，采纳为平台稿新修订并重新审核？'))return;gate.current=true;B(true);try{const next=await call<Detail>('suggestions/'+job.id+'/apply','POST',{base_version:draft.adaptation_version});onApply(next);J({...job,applied_version:next.adaptation_version});history.refresh()}catch(e){E(msg(e))}finally{B(false);gate.current=false}}
+ return <section aria-label="真实 AI 平台改写"><h2>真实 AI 平台改写</h2><p>以固定源文 v{draft.source_version} 和内部平台规则生成建议。原文与平台稿独立，采纳前请逐项核查事实。</p>
+ <fieldset disabled={disabled||busy||active||unresolved}><label>平台改写模型<select aria-label="平台改写模型" value={chosen?.id||''} onChange={e=>{choose(e.target.value);confirmCharge(false)}}><option value="">选择文本模型</option>{available.map(m=><option key={m.id} value={m.id}>{providers.rows.find(p=>p.id===m.provider_id)?.name} / {m.name}</option>)}</select></label>
+ <label className="check"><input type="checkbox" checked={confirmed} onChange={e=>confirmCharge(e.target.checked)}/>确认发送源文至所选模型，可能产生费用</label><button disabled={!chosen||!confirmed} onClick={()=>void send({body:{base_version:draft.adaptation_version,request_id:crypto.randomUUID(),model_id:chosen?.id,charge_confirmed:true}})}>生成平台改写建议</button></fieldset>
+ {unresolved&&<button disabled={busy} onClick={()=>void send(saved!)}>查询或重试原请求</button>}
+ <p role="alert">{error||models.error||providers.error||history.error}</p>
+ {job&&<section aria-label="平台改写结果"><p role="status">{job.applied_version?'建议已采纳':({queued:'排队中',running:'生成中',success:'建议已生成，等待人工采纳',failed:'生成失败',unknown:'结果未知，请核对供应商账单'} as Record<string,string>)[job.status]||job.status} {job.error_message}</p><p>{job.route.provider} / {job.route.model} · 输入 {job.input_tokens??'未知'} / 输出 {job.output_tokens??'未知'} Token</p>
+ {job.result&&<><div className="fields"><section><h3>固定源文</h3><h4>{job.source.title}</h4><pre>{job.source.body}</pre></section><section><h3>AI 改写建议</h3><h4>{job.result.title}</h4><pre>{job.result.body}</pre><p>{job.result.summary}</p><p>标签：{job.result.tags.join('、')} · 话题：{job.result.hashtags.join('、')}</p></section></div><h3>配图建议</h3>{job.result.image_suggestions.map((s,i)=><p key={i}>{s}</p>)}<h3>人工事实核查</h3><p>以下为模型提示，不代表其他内容已核实；请对照源文检查全部新增信息。</p>{job.result.fact_checks.map((s,i)=><p key={i}>{s}</p>)}<button disabled={disabled||busy||!!job.applied_version} onClick={()=>void adopt()}>{job.applied_version?'已采纳为 v'+job.applied_version:'核查并采纳平台建议'}</button></>}</section>}
+ <details><summary>真实改写历史</summary>{history.rows.map(r=><p key={r.id}><button disabled={busy||active||unresolved} onClick={()=>{J(r);const value={body:{},jobId:r.id};remembered(value);sessionStorage.setItem(key,JSON.stringify(value))}}>{r.route.provider} / {r.route.model} · {r.status}{r.applied_version?' · 已采纳':''}</button></p>)}</details></section>;
+}

@@ -4,7 +4,7 @@ export const call=<T,>(path:string,method='GET',body?:unknown)=>api<T>('platform
 export type Profile={platform_key:string;display_name:string;publish_url:string;capabilities:Record<string,any>;constraints_json:Record<string,any>};
 export type Pic={asset_id:string;purpose:string;caption:string;sha256?:string;position?:number};
 export type Item={id:string;title:string;platform:string;status:string;adaptation_version:number;source_id:string;source_version:number;updated_at:string};
-export type Detail=Item&{body:string;summary:string;tags:string[];images:Pic[];platform_options:{hashtags?:string[];mock?:boolean;seo?:string;adapted_at?:string};source_snapshot:{title:string;body:string;hash:string;images:Pic[];legacy?:boolean}};
+export type Detail=Item&{body:string;summary:string;tags:string[];images:Pic[];platform_options:{ai_job_id?:string;hashtags?:string[];mock?:boolean;seo?:string;adapted_at?:string};source_snapshot:{title:string;body:string;hash:string;images:Pic[];legacy?:boolean}};
 export type Job={id:string;status:string;error_message:string|null;payload:{draft_id:string}};
 export const labels:Record<string,string>={draft:'草稿',adapting:'适配中',adapted:'已适配',reviewing:'审核中',approved:'已审核',exported:'已导出',published:'已手动发布',failed:'失败',queued:'排队中',running:'执行中',success:'完成',cancelled:'已取消'};
 export const href=(id:string)=>root+'?draft='+encodeURIComponent(id);

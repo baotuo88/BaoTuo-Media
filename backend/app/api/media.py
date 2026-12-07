@@ -14,7 +14,8 @@ from app.schemas.writing import DraftView,Listing
 from app.schemas.media import AssetDetails,AssetView,ImageRoute,ImageTask,Links,StorageView
 from app.schemas.media import AssetEdit,Batch,ImageOrder,Placement
 from app.services.drafts import fields,placements,required,save
-from app.services.image_jobs import catalog,persist,store_lock,submit
+from app.services.image_jobs import persist,store_lock,submit
+from app.services.real_image_jobs import routes as real_routes, submit as submit_real
 from app.services.image_store import decode,keys
 from app.services.provider_keys import AIError
 from app.services.writing_jobs import now
@@ -27,39 +28,48 @@ ASSET=('id','original_name','mime_type','width','height','size_bytes','sha256','
 
 
 def job_view(row):
-    return {**fields(row,('id','status','error_message','created_at','updated_at')),**row.payload}
+    public = {key:value for key,value in row.payload.items() if key in ImageTask.model_fields}
+    return {**fields(row,('id','status','error_message','created_at','updated_at')),**public}
 
 
 async def image_job(db,id,lock=False):
     r=await required(db,BackgroundJob,id,lock)
-    if r.job_type!='image.mock': raise AIError('not_found','不是图片任务。',404)
+    if r.job_type not in ('image.mock','image.generate'): raise AIError('not_found','不是图片任务。',404)
     return r
 
 
 @router.get('/models',response_model=Result[list[ImageRoute]])
-async def models(db:Session): return {'data':await catalog(db)}
+async def models(db:Session,request:Request): return {'data':await real_routes(db,request.app.state.ai)}
 
 
 @router.post('/jobs',status_code=202,response_model=Result[ImageTask])
 async def create_job(body:ImageOrder,db:Session,request:Request):
+    if body.mode == 'provider':
+        return {'data':job_view(await submit_real(db,request.app.state.real_images,body))}
     return {'data':job_view(await submit(db,request.app.state.images,body))}
 
 
 @router.get('/jobs',response_model=Listing[ImageTask])
 async def jobs(db:Session,request:Request,page:Page=1):
     request.app.state.images.kick()
-    rows=(await db.scalars(select(BackgroundJob).where(BackgroundJob.job_type=='image.mock').order_by(BackgroundJob.created_at.desc()).offset((page-1)*20).limit(21))).all()
+    request.app.state.real_images.kick()
+    rows=(await db.scalars(select(BackgroundJob).where(BackgroundJob.job_type.in_(['image.mock','image.generate'])).order_by(BackgroundJob.created_at.desc()).offset((page-1)*20).limit(21))).all()
     return {'data':[job_view(r) for r in rows[:20]],'more':len(rows)>20}
 
 
 @router.get('/jobs/{id}',response_model=Result[ImageTask])
 async def job(id:UUID,db:Session,request:Request):
+    request.app.state.real_images.kick()
     request.app.state.images.kick(); return {'data':job_view(await image_job(db,id))}
 
 
 @router.post('/jobs/{id}/{action}',response_model=Result[ImageTask])
-async def job_action(id:UUID,action:Literal['cancel','retry'],db:Session,request:Request):
+async def job_action(id:UUID,action:Literal['cancel','retry','recover'],db:Session,request:Request):
     worker=request.app.state.images; row=await image_job(db,id)
+    if row.job_type == 'image.generate':
+        return {'data':job_view(await request.app.state.real_images.action(db,row,action))}
+    if action == 'recover':
+        raise AIError('simulation_disabled','历史模拟任务不能恢复。',409)
     if action=='retry':
         return {'data':job_view(await submit(db,worker,ImageOrder(**row.payload['params']),str(id)))}
     await db.refresh(row,with_for_update=True)
@@ -140,12 +150,12 @@ async def remove(db,store,ids,retention=False):
     for id in sorted(set(ids)):
         a=await required(db,MediaAsset,id,True)
         if await db.scalar(select(exists().where(PlatformDerivative.original_id==id))):
-            raise AIError('asset_referenced','素材仍被裁切衍生图引用。',409)
+            raise AIError('asset_referenced','素材仍被裁切或封面衍生图引用。',409)
         if (await db.scalar(select(exists().where(PlatformImage.asset_id==id))) or await db.scalar(select(exists().where(VersionImage.asset_id==id))) or await db.scalar(select(exists().where(PlatformDraft.media_asset_ids.contains([str(id)]))))):
             raise AIError('asset_referenced','素材仍被文章、历史版本或平台稿引用，整批未删除。',409)
         if retention and (a.favorite or a.adopted_at or a.source_type!='mock' or a.created_at>=now()-timedelta(days=store.days)):
             raise AIError('retention_changed','清理条件已变化，请重新预览。',409)
-        if not a.sha256 or (a.storage_path,a.thumbnail)!=keys(id,a.mime_type.split('/')[-1],a.source_type=='mock'):
+        if not a.sha256 or (a.storage_path,a.thumbnail)!=keys(id,a.mime_type.split('/')[-1],a.source_type in ('mock','ai')):
             raise AIError('legacy_asset','不能自动删除未核验的历史文件。',409)
         for key in (a.storage_path,a.thumbnail):
             store.validate_key(key)

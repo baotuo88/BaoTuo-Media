@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 
 type Provider = {id:string; name:string; protocol:string; base_url:string; is_enabled:boolean; timeout:number; retries:number; key_mask:string|null};
 type Model = {id:string; provider_id:string; name:string; model_type:'text'|'image'; is_default:boolean; is_enabled:boolean;
-  capabilities:{streaming?:boolean;negative_prompt?:boolean;image_sizes?:string[];max_images?:number}; parameters:{temperature?:number; max_tokens?:number; size?:string}};
+  capabilities:{streaming?:boolean;negative_prompt?:boolean;image_sizes?:string[];max_images?:number;image_protocol?:string;image_qualities?:string[];image_formats?:string[]}; parameters:{temperature?:number; max_tokens?:number; size?:string;quality?:string;output_format?:string}};
 
 async function api(path:string, method='GET', data?:unknown) {
   const headers:Record<string,string> = {};
@@ -34,7 +34,7 @@ function ProviderForm({old,save,cancel}:{old?:Provider;save:(v:object)=>void;can
     <label>协议<select name="protocol" defaultValue={old?.protocol}><option value="openai-compatible">OpenAI 兼容</option><option value="openai-basic">基础 SSE 兼容</option></select></label>
     <label>Base URL<input name="base_url" type="url" placeholder="https://…/v1" defaultValue={old?.base_url} required/></label>
     <label>API Key<input name="api_key" type="password" maxLength={4096} autoComplete="new-password" placeholder={old?.key_mask||'未配置'}/></label>
-    <label>超时（秒）<input name="timeout" type="number" min={1} max={180} defaultValue={old?.timeout??30} required/></label>
+    <label>超时（秒）<input name="timeout" type="number" min={1} max={900} defaultValue={old?.timeout??30} required/></label>
     <label>探测重试次数<input name="retries" type="number" min={0} max={2} defaultValue={old?.retries??1} required/></label>
   </div><label className="check"><input type="checkbox" name="enabled" defaultChecked={old?.is_enabled??true}/>启用供应商</label>
   <button>保存供应商</button> <button type="button" className="secondary" onClick={cancel}>取消</button></form>;
@@ -45,9 +45,10 @@ function ModelForm({old,save,cancel}:{old?:Model;save:(v:object)=>void;cancel:()
   const [enabled,setEnabled]=useState(old?.is_enabled??true);
   function submit(e:FormEvent<HTMLFormElement>) {
     e.preventDefault(); const f=new FormData(e.currentTarget);
-    const parameters=kind==='image'?(f.get('size')?{size:f.get('size')}:{}) : {
+    const parameters=kind==='image'?{...(f.get('size')?{size:f.get('size')}:{}),...(f.get('quality')?{quality:f.get('quality')}:{}),...(f.get('output_format')?{output_format:f.get('output_format')}:{})} : {
       ...(f.get('max_tokens')?{max_tokens:Number(f.get('max_tokens'))}:{}),...(f.get('temperature')?{temperature:Number(f.get('temperature'))}:{})};
-    save({name:f.get('name'),model_type:kind,is_enabled:enabled,is_default:enabled&&f.has('default'),parameters,capabilities:kind==='text'?{streaming:f.has('streaming')}:{negative_prompt:f.has('negative'),image_sizes:f.getAll('sizes'),max_images:Number(f.get('max_images'))}});
+    const values=(key:string)=>String(f.get(key)||'').split(/[,，\s]+/).filter(Boolean);
+    save({name:f.get('name'),model_type:kind,is_enabled:enabled,is_default:enabled&&f.has('default'),parameters,capabilities:kind==='text'?{streaming:f.has('streaming')}:{negative_prompt:f.has('negative'),image_sizes:values('sizes'),max_images:Number(f.get('max_images')),image_protocol:f.get('image_protocol')||null,image_qualities:values('qualities'),image_formats:f.getAll('formats')}});
   }
   return <form onSubmit={submit}><h3>{old?'编辑模型':'新增模型'}</h3><div className="fields"><label>模型名称<input name="name" required maxLength={160} defaultValue={old?.name}/></label>
     <label>模型类型<select value={kind} onChange={e=>setKind(e.target.value as Model['model_type'])}><option value="text">文本</option><option value="image">图片</option></select></label>
@@ -56,7 +57,7 @@ function ModelForm({old,save,cancel}:{old?:Model;save:(v:object)=>void;cancel:()
     <div className="actions"><label className="check"><input type="checkbox" checked={enabled} onChange={e=>setEnabled(e.target.checked)}/>启用模型</label>
     {enabled && <label className="check"><input type="checkbox" name="default" defaultChecked={old?.is_default}/>同类型默认</label>}
     {kind==='text' && <label className="check"><input type="checkbox" name="streaming" defaultChecked={old?.capabilities.streaming}/>流式输出</label>}</div>
-    {kind==='image'&&<fieldset><label>支持尺寸<select multiple name="sizes" defaultValue={old?.capabilities.image_sizes||[]}>{['256x256','512x512','1024x1024','768x512','512x768','1024x576','576x1024'].map(s=><option key={s}>{s}</option>)}</select></label><label>单次最多图片<input type="number" name="max_images" min={1} max={4} defaultValue={old?.capabilities.max_images||1}/></label><label className="check"><input type="checkbox" name="negative" defaultChecked={old?.capabilities.negative_prompt}/>支持负面提示词</label></fieldset>}
+    {kind==='image'&&<fieldset><p>仅声明供应商实际支持的能力。图片接口为 images/generations；当前仅保存 Base64 内嵌图片，不下载远程地址、不轮询异步任务。超时可在供应商设置中调整。</p><label>图片生成协议<select name="image_protocol" defaultValue={old?.capabilities.image_protocol||''}><option value="">未配置（不开放生成）</option><option value="images-b64">Images API · 请求 b64_json</option><option value="images-native">Images API · 原生返回 Base64</option></select></label><label>支持尺寸（逗号分隔）<input name="sizes" placeholder="1024x1024,1536x1024,1024x1536" defaultValue={old?.capabilities.image_sizes?.join(',')}/></label><label>支持质量（逗号分隔）<input name="qualities" placeholder="仅填写供应商支持的值" defaultValue={old?.capabilities.image_qualities?.join(',')}/></label><label>默认质量<input name="quality" defaultValue={old?.parameters.quality}/></label><label>可选输出格式<select multiple name="formats" defaultValue={old?.capabilities.image_formats||[]}>{['png','jpeg','webp'].map(s=><option key={s}>{s}</option>)}</select></label><label>默认输出格式<select name="output_format" defaultValue={old?.parameters.output_format||''}><option value="">不发送参数</option>{['png','jpeg','webp'].map(s=><option key={s}>{s}</option>)}</select></label><label>单次最多图片<input type="number" name="max_images" min={1} max={4} defaultValue={old?.capabilities.max_images||1}/></label><label className="check"><input type="checkbox" name="negative" defaultChecked={old?.capabilities.negative_prompt}/>支持 negative_prompt 参数</label></fieldset>}
     <button>保存模型</button> <button type="button" className="secondary" onClick={cancel}>取消</button></form>;
 }
 

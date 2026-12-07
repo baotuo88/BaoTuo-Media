@@ -4,4 +4,4 @@ from app.services.provider_keys import AIError
 
 def reject_simulation():
     # No environment flag or public endpoint can opt production back into mock output.
-    raise AIError('simulation_disabled', '模拟生成已停用。文字创作请配置真实模型；生图和自动平台适配尚未开放。', 409)
+    raise AIError('simulation_disabled', '模拟生成已停用。请配置真实模型，通过真实写作、生图或平台改写入口创建新任务。', 409)

@@ -3,6 +3,7 @@ import io
 import os
 import re
 import shutil
+import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol
@@ -75,8 +76,18 @@ class LocalImages:
 
     def put(self,key,data):
         path=self.path(key); path.parent.mkdir(parents=True,exist_ok=True)
-        with path.open('xb') as f:
-            f.write(data)
+        # Publish only a fully written file, preserving exclusive/non-overwrite semantics.
+        temporary = None
+        try:
+            with tempfile.NamedTemporaryFile(dir=path.parent, prefix='.image-', delete=False) as f:
+                temporary = Path(f.name)
+                f.write(data)
+                f.flush()
+                os.fsync(f.fileno())
+            os.link(temporary, path)
+        finally:
+            if temporary is not None:
+                temporary.unlink(missing_ok=True)
 
     def validate_key(self,key):
         self.path(key)

@@ -93,7 +93,7 @@ class AIService:
             raise AIError('endpoint_not_allowed', '该 Base URL 未列入服务端出站白名单。', 403)
         timeout = int(provider.config_json.get('timeout', 30))
         retries = int(provider.config_json.get('retries', 1))
-        if not 1 <= timeout <= 180 or not 0 <= retries <= 2:
+        if not 1 <= timeout <= 900 or not 0 <= retries <= 2:
             raise AIError('invalid_config', '请重新保存连接配置。', 409)
         return factory, key, base, timeout, retries
 

@@ -4,7 +4,6 @@ Run under the backend test environment. Pass the repo and npm's semver module pa
 No package names, project metadata, or lockfiles are sent to a network service.
 """
 import json
-import re
 import subprocess
 import sys
 import tarfile
@@ -13,11 +12,11 @@ from pathlib import Path
 from packaging.utils import canonicalize_name
 from packaging.version import InvalidVersion, Version
 
+from dependency_locks import python_pins
+
 root = Path(__file__).resolve().parents[1]
 repo, semver = sys.argv[1:]
-locked = {}
-for name, version in re.findall(r'^([\w.-]+)==([^\s;]+)', (root / 'backend/requirements-test.txt').read_text(), re.M):
-    locked['PyPI', canonicalize_name(name)] = version
+locked = {('PyPI', name): version for name, version in python_pins(root).items()}
 for path, item in json.loads((root / 'frontend/package-lock.json').read_text())['packages'].items():
     if path:
         locked['npm', path.rsplit('node_modules/', 1)[1]] = item['version']

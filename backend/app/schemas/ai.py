@@ -1,5 +1,5 @@
 from datetime import datetime
-from typing import Literal
+from typing import Annotated, Literal
 from urllib.parse import urlsplit
 from uuid import UUID
 
@@ -9,6 +9,8 @@ from app.schemas.common import DTO
 
 Kind = Literal['text', 'image']
 ProtocolName = Literal['openai-compatible', 'openai-basic']
+ImageSize = Annotated[str, Field(pattern=r'^(auto|[1-9][0-9]{1,4}x[1-9][0-9]{1,4})$')]
+ImageQuality = Annotated[str, Field(pattern=r'^[a-zA-Z0-9_-]{1,32}$')]
 
 
 def clean_base(value: str) -> str:
@@ -25,7 +27,7 @@ class ProviderInput(DTO):
     name: str = Field(min_length=1, max_length=120)
     base_url: str = Field(max_length=2048)
     protocol: ProtocolName = 'openai-compatible'
-    timeout: int = Field(30, ge=1, le=180)
+    timeout: int = Field(30, ge=1, le=900)
     retries: int = Field(1, ge=0, le=2)
     is_enabled: bool = True
     api_key: SecretStr | None = Field(None, min_length=1, max_length=4096)
@@ -53,14 +55,19 @@ class ProviderView(DTO):
 class Capabilities(DTO):
     streaming: bool = False
     negative_prompt: bool = False
-    image_sizes: list[Literal['256x256','512x512','1024x1024','768x512','512x768','1024x576','576x1024']] = Field(default_factory=list,max_length=7)
+    image_sizes: list[ImageSize] = Field(default_factory=list,max_length=20)
     max_images: int = Field(1,ge=1,le=4)
+    image_protocol: Literal['images-b64', 'images-native'] | None = None
+    image_qualities: list[ImageQuality] = Field(default_factory=list, max_length=12)
+    image_formats: list[Literal['png', 'jpeg', 'webp']] = Field(default_factory=list, max_length=3)
 
 
 class Parameters(DTO):
     temperature: float | None = Field(None, ge=0, le=2)
     max_tokens: int | None = Field(None, ge=1, le=131072)
     size: str | None = Field(None, pattern=r'^(auto|[1-9][0-9]{1,4}x[1-9][0-9]{1,4})$')
+    quality: ImageQuality | None = None
+    output_format: Literal['png', 'jpeg', 'webp'] | None = None
 
 
 class ModelInput(DTO):
@@ -73,6 +80,16 @@ class ModelInput(DTO):
 
     @model_validator(mode='after')
     def consistent(self):
+        caps, params = self.capabilities, self.parameters
+        if self.model_type == 'text' and (caps.image_protocol or caps.image_qualities or caps.image_formats
+                                         or params.quality or params.output_format):
+            raise ValueError('图片参数不可用于文本模型')
+        if params.quality and params.quality not in caps.image_qualities:
+            raise ValueError('默认质量必须包含在声明的图片质量中')
+        if params.output_format and params.output_format not in caps.image_formats:
+            raise ValueError('默认格式必须包含在声明的图片格式中')
+        if caps.image_protocol and params.size and params.size not in caps.image_sizes:
+            raise ValueError('默认尺寸必须包含在声明的图片尺寸中')
         if self.model_type=='text' and (self.capabilities.image_sizes or self.capabilities.negative_prompt or self.capabilities.max_images!=1):
             raise ValueError('图片能力不可用于文本模型')
         if self.is_default and not self.is_enabled:

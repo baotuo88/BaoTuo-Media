@@ -10,6 +10,7 @@ import Desk from './operations/Desk';
 import SystemSettings, {Setup} from './SystemSettings';
 import Shell, {Brand} from './Shell';
 import Dashboard from './Dashboard';
+import NewsCenter from './news/NewsCenter';
 import {ArrowRight, Feather} from 'lucide-react';
 
 type Admin = { id: string; username: string };
@@ -28,7 +29,7 @@ function Workstation() {
   function show(user: Admin | null) {
     setAdmin(user);
     setReady(true);
-    const path = user ? (/^\/admin\/(writing|images|platform|operations)(?:\/|$)/.test(location.pathname) || ['/admin/providers','/admin/settings'].includes(location.pathname) ? location.pathname : '/admin') : '/login';
+    const path = user ? (/^\/admin\/(writing|images|platform|operations|news)(?:\/|$)/.test(location.pathname) || ['/admin/providers','/admin/settings'].includes(location.pathname) ? location.pathname : '/admin') : '/login';
     if (location.pathname !== path) history.replaceState(null, '', path);
   }
 
@@ -93,7 +94,7 @@ function Workstation() {
   if (setup) return <Setup complete={()=>{setSetup(false);show(null);setMessage('管理员已创建，请登录。');}}/>;
   if(admin){
     const path=location.pathname;
-    const content=path==='/admin/settings'?<SystemSettings/>:path.startsWith('/admin/writing')?<Workspace/>:path.startsWith('/admin/images')?<Images/>:path==='/admin/platform'?<Platform/>:path==='/admin/operations'?<Desk/>:path==='/admin/providers'?<Providers/>:<Dashboard/>;
+    const content=path==='/admin/settings'?<SystemSettings/>:path.startsWith('/admin/writing')?<Workspace/>:path.startsWith('/admin/images')?<Images/>:path==='/admin/platform'?<Platform/>:path==='/admin/operations'?<Desk/>:path.startsWith('/admin/news')?<NewsCenter/>:path==='/admin/providers'?<Providers/>:<Dashboard/>;
     return <Shell username={admin.username} busy={busy} onSignOut={()=>void signOut()} message={message}>{content}</Shell>;
   }
   return <div className="auth-layout"><section className="auth-story"><Brand/><div><span className="eyebrow">A SPACE FOR YOUR NEXT STORY</span><h2>每一个好想法，<br/>都值得被认真写下。</h2><p>从灵感、写作到多平台表达，<br/>让创作回到一件简单的事。</p><Feather size={110} strokeWidth={.7} className="auth-feather"/></div><small>BaoTuo Media · 个人内容创作工作站</small></section><main className="auth-card">
