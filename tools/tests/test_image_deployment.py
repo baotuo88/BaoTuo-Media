@@ -128,6 +128,29 @@ class ImageDeploymentTests(unittest.TestCase):
         upload=next(step for step in job['steps'] if step.get('with',{}).get('name','').startswith('baotuo-quickstart-'))
         self.assertEqual(upload['with']['path'],'quickstart/docker-compose.yml')
 
+    def test_managed_source_override_preserves_existing_deployment(self):
+        base = read_yaml('docker-compose.yml')
+        overlay = read_yaml('docker-compose.source.yml')
+        # Any added identity, mount, secret or environment setting needs review:
+        # this overlay may only select application images and their build targets.
+        self.assertEqual(set(overlay), {'services'})
+        self.assertEqual(set(overlay['services']), {'init', 'app', 'web', 'maintenance'})
+        dockerfile = (ROOT / 'deploy/Dockerfile').read_text('utf-8')
+        for name, target in [('init', None), ('app', 'runtime'),
+                             ('web', 'gateway'), ('maintenance', 'maintenance')]:
+            service = overlay['services'][name]
+            self.assertEqual(set(service), {'image', 'pull_policy'} | ({'build'} if target else set()))
+            self.assertEqual(service['pull_policy'], 'never')
+            part = 'app' if name == 'init' else name
+            self.assertEqual(service['image'], f'baotuo-media-{part}:source')
+            if target:
+                self.assertEqual(service['build'], {
+                    'context': '.', 'dockerfile': 'deploy/Dockerfile', 'target': target,
+                })
+                self.assertIn(f' AS {target}\n', dockerfile)
+            self.assertIn(name, base['services'])
+        self.assertEqual(overlay['services']['app']['image'], overlay['services']['init']['image'])
+
 
 if __name__ == '__main__':
     unittest.main()

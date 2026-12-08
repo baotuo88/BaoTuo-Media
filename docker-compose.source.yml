@@ -1,0 +1,33 @@
+# Optional local-source build for the existing root managed deployment.
+# Always combine with docker-compose.yml in the original deployment directory.
+# Build first: docker compose -f docker-compose.yml -f docker-compose.source.yml --profile ops build app web maintenance
+# Start: docker compose -f docker-compose.yml -f docker-compose.source.yml up -d --no-build --pull never
+# Runtime settings, secrets, networks and volumes come from the original file.
+services:
+  init:
+    image: baotuo-media-app:source
+    pull_policy: never
+
+  app:
+    image: baotuo-media-app:source
+    pull_policy: never
+    build:
+      context: .
+      dockerfile: deploy/Dockerfile
+      target: runtime
+
+  web:
+    image: baotuo-media-web:source
+    pull_policy: never
+    build:
+      context: .
+      dockerfile: deploy/Dockerfile
+      target: gateway
+
+  maintenance:
+    image: baotuo-media-maintenance:source
+    pull_policy: never
+    build:
+      context: .
+      dockerfile: deploy/Dockerfile
+      target: maintenance

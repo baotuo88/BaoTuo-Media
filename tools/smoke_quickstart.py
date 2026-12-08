@@ -123,6 +123,36 @@ def verify(revision):
     restored=json.loads(compose('--profile','ops','run','--rm','--no-deps','-T','maintenance','restore',
         backup['id'],'--database',target,'--media','/data/drills/'+target,'--confirm'))
     assert restored['result']=='verified'
+    # Exercise the real source override on this same disposable project and data.
+    # Both versions here contain this commit: this checks configuration/image
+    # switching and persistence, not an old-production-schema upgrade or rollback.
+    db_id=compose('ps','-q','db').strip()
+    def db_mounts(container):
+        mounts=json.loads(subprocess.check_output(
+            ['docker','inspect','--format','{{json .Mounts}}',container],text=True))
+        return {(m['Name'],m['Destination']) for m in mounts if m['Type']=='volume'}
+    previous_mounts=db_mounts(db_id)
+    for part in ('app','web','maintenance'):
+        subprocess.run(['docker','tag','baotuo-source-'+part,'baotuo-media-'+part+':source'],check=True)
+    DC.extend(['-f',str(Path(__file__).resolve().parents[1]/'docker-compose.source.yml')])
+    compose('--profile','ops','config','--quiet')
+    compose('up','-d','--wait','--wait-timeout','180','--no-build','--pull','never')
+    assert db_mounts(compose('ps','-q','db').strip())==previous_mounts
+    for part in ('app','web'):
+        container=compose('ps','-q',part).strip()
+        image=subprocess.check_output(['docker','inspect','--format','{{.Config.Image}}',container],text=True).strip()
+        assert image=='baotuo-media-'+part+':source'
+    head=compose('exec','-T','app','python','-m','app.bootstrap','run','python','-m','alembic','current')
+    assert '0010_news_intelligence' in head
+    call('auth/login',credentials);csrf=call('auth/csrf')['data']['token']
+    assert call('system/preferences')['data']['media_warn_percent']==73
+    assert call('writing/documents/'+document['id'])['data']['title']==document['title']
+    assert opener.open(origin+'/api/v1/images/assets/'+asset['id']+'/file').read()==blob
+    for path in ('news/sources','news/items','news/events','news/topics','news/analyses'):
+        assert call(path)['data']['total']==0
+    source_backup=json.loads(compose('--profile','ops','run','--rm','--no-deps','-T','maintenance','backup'))
+    assert source_backup['result']=='verified'
+    print('Source override, existing data volumes, migrations, empty news APIs and paired backup checks passed')
     call('auth/logout',method='POST',expected=204);call('auth/me',expected=401)
     print('Restart persistence, file hash, paired backup, isolated recovery and logout checks passed')
     # Runner is disposable. Stop this project only; do not delete volumes.

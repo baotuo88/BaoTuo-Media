@@ -1,5 +1,7 @@
 # BaoTuo Media 单文件镜像部署
 
+**更新后仍是旧界面？** 本文 pull/up 使用已发布的 stable 镜像；开发分支推送及 git pull 不会替换运行镜像。新闻情报中心源码验收版在 codex/news-intelligence-20261208 分支，原单文件部署的本地构建更新见 [SOURCE_UPDATE.md](SOURCE_UPDATE.md)。
+
 这是**全新、独立个人工作站**的安装方式，不自动迁移已有部署。文字创作仅使用真实 AI，需按[真实文字创作指南](REAL_WRITING.md)配置。未配置时不生成占位内容；真实生图及平台改写需按[图文创作指南](REAL_IMAGES.md)配置，生成结果由人工采纳。不自动发布到第三方平台。
 
 ## git clone 后部署（推荐）
