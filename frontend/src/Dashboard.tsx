@@ -1,5 +1,5 @@
 import {useState} from 'react';
-import {ArrowRight, ArrowUpRight, CheckCheck, FileText, Image, Lightbulb, LoaderCircle, PenLine, Plus, Search, Sparkles} from 'lucide-react';
+import {ArrowRight, ArrowUpRight, CheckCheck, FileText, Image, Lightbulb, LoaderCircle, Newspaper, PenLine, Plus, Search, Sparkles} from 'lucide-react';
 import {api, type Draft, editor, msg, useRows} from './writing/shared';
 import {href, type Item, labels} from './platform/common';
 
@@ -7,6 +7,7 @@ const shortcuts=[
   {href:'/admin/writing/ideas',title:'寻找下一个好选题',text:'从一个想法，延展内容方向',icon:Lightbulb,color:'amber'},
   {href:'/admin/images',title:'让内容更有画面感',text:'上传配图，整理你的素材',icon:Image,color:'blue'},
   {href:'/admin/platform',title:'一份内容，多种表达',text:'为不同平台建立独立稿件',icon:CheckCheck,color:'green'},
+  {href:'/admin/news?view=hot',title:'查看新闻热点',text:'进入热榜与新闻情报中心',icon:Newspaper,color:'violet'},
 ];
 const draftLabels:Record<string,string>={draft:'草稿',review:'待审核',archived:'已归档',published:'已发布',ready:'待使用'};
 

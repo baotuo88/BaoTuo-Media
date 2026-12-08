@@ -90,7 +90,7 @@ main.workspace-content{width:100%;margin:0;padding:32px 38px;outline:none}
 .shortcut small{font-size:10px;color:#899187;display:block;margin-top:3px}
 .shortcut>svg{color:#96a093}
 .shortcut-icon{width:39px;height:39px;display:grid;place-items:center;border-radius:10px;flex-shrink:0}
-.amber{background:#faf1df;color:#aa8748}.blue{background:#edf1f8;color:#738cae}.green{background:#eaf3eb;color:#63866a}
+.amber{background:#faf1df;color:#aa8748}.blue{background:#edf1f8;color:#738cae}.green{background:#eaf3eb;color:#63866a}.violet{background:#f1edfa;color:#7865a3}
 .dashboard-columns{display:grid;grid-template-columns:minmax(0,1fr) 302px;gap:22px;align-items:start}
 .surface{background:#fff;border:1px solid var(--border);border-radius:10px;overflow:hidden}
 .surface-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:23px 24px 18px}
