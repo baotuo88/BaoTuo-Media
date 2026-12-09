@@ -53,6 +53,7 @@ def verify(revision):
     compose('pull','db')
     compose('up','-d','--wait','--wait-timeout','180','--pull','never')
     origin='http://localhost:18096'
+    verify_frontend(origin)
     opener=urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
     csrf=None
 
@@ -157,6 +158,36 @@ def verify(revision):
     print('Restart persistence, file hash, paired backup, isolated recovery and logout checks passed')
     # Runner is disposable. Stop this project only; do not delete volumes.
     compose('stop')
+
+
+def verify_frontend(origin):
+    """Exercise the actual Nginx response, not the source file alone."""
+    import re
+    for path in ('/', '/index.html', '/admin/news?view=hot'):
+        with urllib.request.urlopen(origin + path, timeout=15) as response:
+            assert response.status == 200
+            assert response.headers.get_content_type() == 'text/html'
+            controls = response.headers.get_all('Cache-Control') or []
+            assert len(controls) == 1 and 'no-store' in controls[0]
+            html = response.read().decode('utf-8')
+            scripts = re.findall(r'<script[^>]+src="(/assets/[^"]+\.js)"', html)
+            assert scripts, 'Frontend HTML does not point to a hashed JS bundle'
+        for script in scripts:
+            with urllib.request.urlopen(origin + script, timeout=15) as response:
+                assert response.status == 200
+                assert response.headers.get_content_type() in ('application/javascript', 'text/javascript')
+                assert response.headers.get('X-Content-Type-Options') == 'nosniff'
+                # This verifies delivery of the current UI, not live collection.
+                assert '新闻情报中心' in response.read().decode('utf-8')
+    try:
+        urllib.request.urlopen(origin + '/assets/removed-old-bundle.js', timeout=15)
+    except urllib.error.HTTPError as response:
+        assert response.code == 404
+        assert response.headers.get('X-Content-Type-Options') == 'nosniff'
+        response.close()
+    else:
+        raise AssertionError('Missing JS bundle was incorrectly served as SPA HTML')
+    print('Nginx no-store entrypoint, news UI bundle and missing asset checks passed')
 
 
 if __name__=='__main__':main()

@@ -14,6 +14,7 @@ import NewsCenter from './news/NewsCenter';
 import {ArrowRight, Feather} from 'lucide-react';
 
 type Admin = { id: string; username: string };
+const connectionError = '无法连接工作站，请稍后重试。';
 const auth = (path: string, options?: RequestInit) => fetch(`/api/v1/auth/${path}`, {
   credentials: 'same-origin', cache: 'no-store', ...options,
 });
@@ -38,7 +39,12 @@ function Workstation() {
     try {
       const r = await auth('me');
       const user = r.ok ? (await r.json()).data : null;
+      if (current !== generation.current) return;
       if(r.status===401){
+        // Only an explicit 401 invalidates the current session. Clear the UI
+        // before checking setup, which can independently fail or be delayed.
+        setSetup(false);
+        show(null);
         const initial=await fetch('/api/v1/system/setup',{cache:'no-store'});
         if(!initial.ok)throw Error();
         const required=(await initial.json()).data.required;
@@ -47,10 +53,15 @@ function Workstation() {
         if(required){setReady(true);history.replaceState(null,'','/setup');return;}
       }else if(r.ok){setSetup(false);}
       if (current !== generation.current) return;
-      if (r.ok || r.status === 401) show(user);
+      if (r.ok || r.status === 401) {
+        show(user);
+        setMessage(previous => previous === connectionError ? '' : previous);
+      }
       else throw Error();
     } catch {
-      if (current === generation.current) { show(null); setMessage('无法连接工作站，请稍后重试。'); }
+      // Preserve the mounted editor/forms on transient connectivity failures.
+      // Protected server endpoints still enforce authentication on every call.
+      if (current === generation.current) { setReady(true); setMessage(connectionError); }
     }
   }
 

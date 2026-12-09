@@ -59,7 +59,7 @@ sudo sh deploy/ops.sh --images status
 sudo sh deploy/ops.sh --images admin
 ```
 
-`start` 执行 `up --no-build --pull never --wait`，不会现场编译。应用启动仍会运行 `alembic upgrade head`，因此只能指向已授权的独立测试卷。当前源码预期迁移头为 `0009_news_http_sources`；实际镜像应与其包含的迁移一致，不能假定尚未发布的源码已经进入 stable 镜像。管理员初始化是交互命令，没有网页注册或默认账号。
+`start` 执行 `up --no-build --pull never --wait`，不会现场编译。应用启动仍会运行 `alembic upgrade head`，因此只能指向已授权的独立测试卷。当前迁移头为 `0010_news_intelligence`；部署前应以目标镜像内的迁移版本及发布记录为准。管理员初始化是交互命令，没有网页注册或默认账号。
 
 镜像配置沿用全部健康检查、资源上限、日志轮转和备份恢复隔离设置，新增测试会比较两份 Compose 的运行配置以防漂移。数据库和素材仍位于项目专属卷，备份仍位于私有目录。
 

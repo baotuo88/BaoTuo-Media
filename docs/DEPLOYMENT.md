@@ -18,7 +18,7 @@ sudo sh deploy/ops.sh status
 sudo sh deploy/ops.sh admin
 ```
 
-`preflight` 用有效 Compose 配置检查引擎、目录、审计文件、密钥和 Mock 白名单，不打印秘密。`start` 构建运维镜像并等待 db → app（upgrade head 后启动）→ web 健康。`status` 读取前端首页、经网关的 API 健康响应、Alembic 当前版本；当前源码预期 `0009_news_http_sources`，部署镜像应与其所含迁移 head 一致。备份校验从随包 Alembic 迁移读取唯一 head，避免新增迁移后继续使用旧版固定值；仍拒绝数据库与应用版本不匹配的备份。`admin` 交互创建首个管理员，没有默认密码。所有 Compose 命令必须沿用同一项目名、环境文件和卷；更改项目名可能看见一个空系统。
+`preflight` 用有效 Compose 配置检查引擎、目录、审计文件、密钥和 Mock 白名单，不打印秘密。`start` 构建运维镜像并等待 db → app（upgrade head 后启动）→ web 健康。`status` 读取前端首页、经网关的 API 健康响应、Alembic 当前版本；当前迁移头为 `0010_news_intelligence`，部署镜像应与其所含迁移 head 一致。备份校验从随包 Alembic 迁移读取唯一 head，避免新增迁移后继续使用旧版固定值；仍拒绝数据库与应用版本不匹配的备份。`admin` 交互创建首个管理员，没有默认密码。所有 Compose 命令必须沿用同一项目名、环境文件和卷；更改项目名可能看见一个空系统。
 
 仅 Nginx 将 8096 映射到宿主回环。建议通过 SSH 隧道在本机访问 `http://localhost:8096/login`；`PUBLIC_BASE_URL` 必须与浏览器 origin 一致，公网使用受信任 TLS 终止代理。不要记录 Cookie、Authorization 或请求体。`/media/` 不对外提供静态文件。日常服务使用日志轮转（每容器 10 MiB × 3），`audit.jsonl` 另行保留，**不要直接截断或替换**；其文件绑定和成功演练历史均参与运维。升级旧版本前先在隔离环境核对卷读写权限、保护历史导出卷和旧备份，再制定生产升级方案，不要直接使用 `down -v`。
 

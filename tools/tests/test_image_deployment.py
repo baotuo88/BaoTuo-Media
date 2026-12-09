@@ -39,6 +39,14 @@ class ImageDeploymentTests(unittest.TestCase):
         for volume in compose['volumes'].values():
             self.assertIsNone(volume)  # Compose project scopes every named volume.
 
+    def test_nginx_hashed_assets_never_fall_back_to_spa_html(self):
+        config = (ROOT / 'deploy/nginx.conf').read_text(encoding='utf-8')
+        self.assertIn('location ^~ /assets/', config)
+        self.assertRegex(config, r'location \^~ /assets/ \{[^}]*try_files \$uri =404;')
+        self.assertRegex(config, r'location = /index\.html \{[^}]*add_header Cache-Control "no-store')
+        self.assertIn('expires off;', config)
+        self.assertNotIn('expires -1;', config)
+
     def test_publication_is_gated_by_verification(self):
         workflow = read_yaml('.github/workflows/phase0.yml')
         self.assertEqual(workflow['permissions'], {'contents': 'read'})

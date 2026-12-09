@@ -38,7 +38,7 @@ ssh -L 8096:127.0.0.1:8096 用户名@服务器IP
 
 ### 更新与日常操作
 
-如果执行更新后仍是旧界面：以下命令只更新已发布的 stable 镜像。新闻情报等开发分支的源码推送不会自动发布 stable；需要在原部署上构建源码验收版时，使用[源码更新步骤](docs/SOURCE_UPDATE.md)，保留原数据库、密钥和素材卷。
+如果执行更新后仍是旧界面：以下命令只更新已发布的 stable 镜像。请先确认本仓库最新主分支发布工作流已成功，再在原部署目录执行；浏览器页面和域名反向代理也必须访问该部署。
 
 升级前先备份并阅读版本说明，在原部署目录执行：
 
@@ -58,13 +58,13 @@ docker compose up -d
 后续完整实施范围、阶段依赖和验收条件见[真实功能实施计划](docs/PRODUCT_ROADMAP.md)。
 真实生图、文章配图规划、图片采纳与文章插图、平台改写建议及离线导出见[图文创作指南](docs/REAL_IMAGES.md)。文章编辑器内可从固定版本规划封面/正文图，逐项修改并单独确认生图费用。实际使用需配置供应商、协议、模型、密钥及出站白名单。
 本轮完整回归与验收边界见[真实图文验证记录](docs/REAL_GENERATION_VERIFICATION.md)。参考图编辑、流式体验、官方发布连接及自动运营同步仍按实施计划后续推进。
-后续新增配图规划的实现与测试见[配图规划验收记录](docs/ILLUSTRATION_VERIFICATION.md)。源码已开发不代表远程 stable 镜像已经更新。
+后续新增配图规划的实现与测试见[配图规划验收记录](docs/ILLUSTRATION_VERIFICATION.md)。
 
 新增[本地封面文字排版](docs/COVER_TYPOGRAPHY.md)：在素材详情添加标题、副标题，调整字体、颜色、位置及留白，预览后保存独立封面；不覆盖原图、不调用 AI。人工采纳后可用于文章封面及离线导出。[封面验收记录](docs/COVER_VERIFICATION.md)列出已验证范围和部署限制。
 
-文章编辑器支持[版本对照与选择性恢复](docs/WRITING_VERSIONS.md)：对照实际历史稿、按改动块恢复，预览后保存为新版本；未同步副本可下载核对。无模型调用、无模拟文章或虚构结果。该源码增量尚未发布到远程镜像。
+文章编辑器支持[版本对照与选择性恢复](docs/WRITING_VERSIONS.md)：对照实际历史稿、按改动块恢复，预览后保存为新版本；未同步副本可下载核对。无模型调用、无模拟文章或虚构结果。
 
-新闻情报中心已在源码中加入[来源配置与验证](docs/news-intelligence/HTTP_SOURCES.md)、RSS/新闻搜索收藏、热榜历史、任务日志和[后台页面](docs/news-intelligence/P6_PROGRESS.md)，以及[单独授权的私有正文提取](docs/news-intelligence/P4_PROGRESS.md)，不预装来源或模拟新闻。正文已补[中英文离线后备](docs/news-intelligence/P4_FALLBACK_PROGRESS.md)；[AI 分析、事件、日报、智能选题与既有编辑器关联](docs/news-intelligence/P5_P7_PROGRESS.md)也已补入源码，迁移 head 为 0010_news_intelligence。九个平台/公共 RSS、真实收费模型、授权网页、Linux 原生组件及 Ubuntu/Docker 仍待单独验收，增量未发布到 stable。完整计划与目标部署待验项见[实施计划](docs/news-intelligence/IMPLEMENTATION_PLAN.md)和[Ubuntu 验证清单](docs/news-intelligence/UBUNTU_VALIDATION.md)。下文原项目的部署结果不能替代新增新闻模块验收。
+新闻情报中心已加入[来源配置与验证](docs/news-intelligence/HTTP_SOURCES.md)、RSS/新闻搜索收藏、热榜历史、任务日志和[后台页面](docs/news-intelligence/P6_PROGRESS.md)，以及[单独授权的私有正文提取](docs/news-intelligence/P4_PROGRESS.md)，不预装来源或模拟新闻。正文已补[中英文离线后备](docs/news-intelligence/P4_FALLBACK_PROGRESS.md)；[AI 分析、事件、日报、智能选题与既有编辑器关联](docs/news-intelligence/P5_P7_PROGRESS.md)也已加入，迁移 head 为 `0010_news_intelligence`。九个平台和公共 RSS 尚未接入，真实收费模型、授权网页、Linux 原生组件及 Ubuntu/Docker 实机仍待单独验收。即使界面随 stable 发布，也不代表这些外部集成已验收。完整计划与待验项见[实施计划](docs/news-intelligence/IMPLEMENTATION_PLAN.md)和[Ubuntu 验证清单](docs/news-intelligence/UBUNTU_VALIDATION.md)。
 
 ## 产品原则
 
